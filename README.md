@@ -10,6 +10,10 @@ Download today on Windows or macOS:
 
 The Windows app is distributed exclusively through the Microsoft Store (Pro features use Store licensing). A `vX.Y.Z-windows` tag starts the [Windows Store Publish](.github/workflows/windows-store-publish.yml) workflow, which submits to a **tester package flight** after protected-environment approval. Manual runs also support direct production submission or promotion of an existing run's exact package, including PDBs, without rebuilding. Tags never submit directly to production. See [Windows release flows](#windows-flight-first-releases).
 
+## License
+
+The project source code and documentation are licensed under the [MIT License](LICENSE). The MIT grant does not cover the app icons, logos, or the "My Stream Timer" name and branding. Third-party components remain subject to their own licenses; see [Third-party notices](THIRD-PARTY-NOTICES.md).
+
 ## What's new in 3.0 (Windows)
 
 My Stream Timer for Windows was rewritten from the ground up in **WinUI 3 / Windows App SDK** with a modern Fluent design. Everything you had configured before — timer settings, file names, output folder and Pro unlocks — carries over automatically.
