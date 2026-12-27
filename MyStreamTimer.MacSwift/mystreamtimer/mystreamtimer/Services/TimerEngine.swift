@@ -172,8 +172,8 @@ actor TimerEngine {
             let retryDate = shouldRetryWrite
                 ? now.addingTimeInterval(1)
                 : nextTransition
-            // Save remaining seconds even when the output template updates less often.
-            let checkpointDate = configuration.mode == .countdown ? now.addingTimeInterval(1) : nextTransition
+            // Checkpoint saved progress every second even when the output template updates less often.
+            let checkpointDate = configuration.mode == .time ? nextTransition : now.addingTimeInterval(1)
             let wakeDate = min(nextTransition, retryDate, checkpointDate)
             // Long static countdowns must not overflow the nanosecond conversion.
             let delay = min(86_400, max(0.01, wakeDate.timeIntervalSince(self.now())))

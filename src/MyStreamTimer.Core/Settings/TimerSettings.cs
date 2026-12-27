@@ -18,8 +18,9 @@ public sealed class TimerSettings
     const string OutputStyleKey = "key_output_style";
     const string UseMinutesKey = "UseMinutes";
     const string FinishAtTimeKey = "FinishAtTime";
-    const string LastCountUpElapsedSecondsKey = "LastCountUpElapsedSeconds";
-    const string LastCountdownRemainingSecondsKey = "LastCountdownRemainingSeconds";
+    public const string LastCountUpElapsedSecondsKey = "LastCountUpElapsedSeconds";
+    public const string LastCountdownRemainingSecondsKey = "LastCountdownRemainingSeconds";
+    public const string OutputTemplateMigratedKey = "OutputTemplateMigrated";
     public const string EndSoundKey = "key_end_sound";
     public const string CustomEndSoundPathKey = "key_custom_end_sound_path";
     public const string SoundAtMinutesKey = "key_sound_minutes";
@@ -61,15 +62,18 @@ public sealed class TimerSettings
 
     void MigrateBuiltInOutput()
     {
-        if (!Kind.IsCountdown() && !Kind.IsCountUp())
+        var migratedKey = Key(OutputTemplateMigratedKey);
+        if ((!Kind.IsCountdown() && !Kind.IsCountUp()) || store.GetBool(migratedKey, false))
             return;
 
+        // Runs once per timer so a wrapping template chosen after the upgrade is preserved.
         var oldDefault = Kind.IsCountUp()
             ? @"{0:hh\:mm\:ss}"
             : @"Starting in {0:hh\:mm\:ss}";
         var outputKey = Key(OutputKey);
         if (store.Contains(outputKey) && store.GetString(outputKey, string.Empty) == oldDefault)
             store.Set(outputKey, Kind.DefaultOutput());
+        store.Set(migratedKey, true);
     }
 
     /// <summary>

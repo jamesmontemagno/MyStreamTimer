@@ -40,6 +40,23 @@ final class TimerCustomizationTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: "key_output_countdown"), "Starting in {0:total-hours}")
     }
 
+    func testOutputMigrationPreservesWrappingTemplateChosenAfterUpgrade() throws {
+        let suiteName = "TimerCustomizationTests.OutputMigrationOnce.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(#"{0:hh\:mm\:ss}"#, forKey: "key_output_countup")
+
+        let store = LegacySettingsStore(defaults: defaults)
+        XCTAssertEqual(store.loadConfiguration(for: .countup).output, "{0:total-hours}")
+        _ = store.loadConfiguration(for: .countdown)
+        defaults.set("{0:hh:mm:ss}", forKey: "key_output_countup")
+        defaults.set("Starting in {0:hh:mm:ss}", forKey: "key_output_countdown")
+
+        XCTAssertEqual(store.loadConfiguration(for: .countup).output, "{0:hh:mm:ss}")
+        XCTAssertEqual(store.loadConfiguration(for: .countdown).output, "Starting in {0:hh:mm:ss}")
+    }
+
     func testSavedProgressPersistsByTimerAndKeepsExistingCountUpValue() throws {
         let suiteName = "TimerCustomizationTests.SavedElapsed.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

@@ -23,3 +23,4 @@ Prefix entries with the affected platform when a change is not shared: **Windows
 ### Fixed
 
 - Output no longer resets to `00:00:00` after 24 hours when using the default templates.
+- **Windows:** Copied start URLs include the configured seconds, so a 30-second countdown no longer produces an invalid link.

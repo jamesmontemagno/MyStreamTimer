@@ -275,5 +275,5 @@ public sealed partial class TimerPage : Page
         FocusManager.GetFocusedElement(XamlRoot) is TextBox or RichEditBox or PasswordBox or NumberBox or AutoSuggestBox or ComboBox or TimePicker;
 
     private bool IsSpaceActivatedControlFocused() =>
-        FocusManager.GetFocusedElement(XamlRoot) is ButtonBase or ToggleSwitch or Selector or SelectorBarItem or Expander;
+        FocusManager.GetFocusedElement(XamlRoot) is ButtonBase or SplitButton or ToggleSwitch or Selector or SelectorBarItem or Expander;
 }

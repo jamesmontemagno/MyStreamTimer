@@ -20,6 +20,7 @@ public sealed partial class TimerViewModel : ObservableObject
     private const int MaxDurationHours = 999;
 
     private readonly TimerEngine _engine;
+    private TimerState? _lastRefreshedState;
     private readonly GlobalSettings _global;
     private readonly ProEntitlement _pro;
     private readonly ClipboardService _clipboard;
@@ -534,7 +535,10 @@ public sealed partial class TimerViewModel : ObservableObject
     [RelayCommand]
     private void CopyStartUrl()
     {
-        var url = UrlCommandParser.Build(Kind, CommandAction.Start, IsTime ? null : _engine.Settings.Minutes);
+        var settings = _engine.Settings;
+        var url = IsTime || settings.Seconds == 0
+            ? UrlCommandParser.Build(Kind, CommandAction.Start, IsTime ? null : settings.Minutes)
+            : UrlCommandParser.Build(Kind, CommandAction.Start, settings.Minutes * 60L + settings.Seconds, valueIsSeconds: true);
         _clipboard.SetText(url);
         Copied?.Invoke(this, "Start URL copied");
     }
@@ -679,6 +683,12 @@ public sealed partial class TimerViewModel : ObservableObject
     private void RefreshState()
     {
         var state = _engine.State;
+        if (_lastRefreshedState is { } previous && previous != state)
+        {
+            AdjustmentErrorMessage = null;
+        }
+
+        _lastRefreshedState = state;
         IsRunning = state == TimerState.Running;
         IsPaused = state == TimerState.Paused;
         if (IsRunning)

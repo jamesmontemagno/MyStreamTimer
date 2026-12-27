@@ -92,6 +92,19 @@ public class LegacySettingsTests
     }
 
     [Fact]
+    public void Preserves_wrapping_template_chosen_after_migration()
+    {
+        var store = new InMemorySettingsStore();
+        store.Set("key_output_countup", @"{0:hh\:mm\:ss}");
+        new TimerSettings(store, TimerKind.Countup).Output = @"{0:hh\:mm\:ss}";
+        var fresh = new TimerSettings(store, TimerKind.Countdown);
+        fresh.Output = @"Starting in {0:hh\:mm\:ss}";
+
+        Assert.Equal(@"{0:hh\:mm\:ss}", new TimerSettings(store, TimerKind.Countup).Output);
+        Assert.Equal(@"Starting in {0:hh\:mm\:ss}", new TimerSettings(store, TimerKind.Countdown).Output);
+    }
+
+    [Fact]
     public void Persists_nonnegative_countup_elapsed_seconds()
     {
         var store = new InMemorySettingsStore();

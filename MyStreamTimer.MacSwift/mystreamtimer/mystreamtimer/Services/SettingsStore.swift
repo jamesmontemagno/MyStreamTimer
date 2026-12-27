@@ -214,12 +214,18 @@ final class LegacySettingsStore: ObservableObject {
         let keyPrefix = kind.rawValue
         let defaultFinishAt = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date()
         let outputKey = "key_output_\(keyPrefix)"
+        let migratedKey = "OutputTemplateMigrated_\(keyPrefix)"
         let storedOutput = string(forKey: outputKey, default: kind.defaultOutput)
             .replacingOccurrences(of: #"\:"#, with: ":")
-        let oldDefaultOutput = kind.isCountUp ? "{0:hh:mm:ss}" : "Starting in {0:hh:mm:ss}"
-        let output = kind != .time && storedOutput == oldDefaultOutput ? kind.defaultOutput : storedOutput
-        if output != storedOutput {
-            defaults.set(output, forKey: outputKey)
+        var output = storedOutput
+        // Runs once per timer so a wrapping template chosen after the upgrade is preserved.
+        if kind != .time && !defaults.bool(forKey: migratedKey) {
+            let oldDefaultOutput = kind.isCountUp ? "{0:hh:mm:ss}" : "Starting in {0:hh:mm:ss}"
+            if storedOutput == oldDefaultOutput {
+                output = kind.defaultOutput
+                defaults.set(output, forKey: outputKey)
+            }
+            defaults.set(true, forKey: migratedKey)
         }
 
         return TimerConfiguration(

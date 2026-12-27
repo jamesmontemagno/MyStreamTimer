@@ -79,8 +79,10 @@ final class TimerController: ObservableObject, Identifiable {
     }
 
     var continueFromSavedTimeTitle: String {
-        "Continue from " + TimerEngine.formatElapsed(
-            TimeInterval(savedProgressSeconds),
+        let interval = TimeInterval(savedProgressSeconds)
+        guard TimerInterval.isSupported(interval) else { return "Saved time out of range" }
+        return "Continue from " + TimerEngine.formatElapsed(
+            interval,
             style: TimerEngine.totalHoursStyle,
             template: ""
         )
