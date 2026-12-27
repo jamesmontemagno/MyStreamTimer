@@ -97,12 +97,12 @@ public class LegacySettingsTests
         var store = new InMemorySettingsStore();
         var settings = new TimerSettings(store, TimerKind.Countup);
 
-        settings.LastCountUpElapsedSeconds = 83_520;
-        Assert.Equal(83_520, store.GetLong("LastCountUpElapsedSeconds_countup", 0));
-        Assert.Equal(83_520, settings.LastCountUpElapsedSeconds);
+        store.Set("LastCountUpElapsedSeconds_countup", 83_520L);
+        Assert.Equal(83_520, settings.SavedProgressSeconds);
 
-        settings.LastCountUpElapsedSeconds = -1;
-        Assert.Equal(0, settings.LastCountUpElapsedSeconds);
+        settings.SavedProgressSeconds = -1;
+        Assert.Equal(0, settings.SavedProgressSeconds);
+        Assert.Equal(0, store.GetLong("LastCountUpElapsedSeconds_countup", -1));
     }
 
     [Fact]

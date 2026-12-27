@@ -94,8 +94,8 @@ public class ShutdownRegressionTests
         files.FailPrepare = false;
         Assert.True(engine.Stop().Applied);
 
-        Assert.Equal(8 * 60, engine.Settings.LastCountUpElapsedSeconds);
-        Assert.True(engine.ContinueCountUp().Applied);
+        Assert.Equal(8 * 60, engine.Settings.SavedProgressSeconds);
+        Assert.True(engine.ContinueFromSavedTime().Applied);
     }
 
     [Theory]

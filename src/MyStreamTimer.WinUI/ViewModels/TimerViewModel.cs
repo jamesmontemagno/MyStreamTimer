@@ -167,14 +167,14 @@ public sealed partial class TimerViewModel : ObservableObject
     public bool HasError => ErrorMessage is not null;
     public bool HasAdjustmentError => AdjustmentErrorMessage is not null;
     public bool HasValidationError => OutputValidationMessage is not null;
-    public bool HasSavedCountUp => IsCountUp && IsIdle && _engine.Settings.LastCountUpElapsedSeconds > 0;
-    public string ContinueCountUpLabel => $"Continue from {OutputFormatter.FormatElapsed(SavedCountUpElapsed, OutputFormatter.TotalHoursStyleIndex, string.Empty)}";
-    private TimeSpan SavedCountUpElapsed
+    public bool HasSavedTime => IsNotTime && IsIdle && _engine.Settings.SavedProgressSeconds > 0;
+    public string ContinueFromSavedTimeLabel => $"Continue from {OutputFormatter.FormatElapsed(SavedTime, OutputFormatter.TotalHoursStyleIndex, string.Empty)}";
+    private TimeSpan SavedTime
     {
         get
         {
             var maxSeconds = TimeSpan.MaxValue.Ticks / TimeSpan.TicksPerSecond;
-            var seconds = Math.Clamp(_engine.Settings.LastCountUpElapsedSeconds, 0, maxSeconds);
+            var seconds = Math.Clamp(_engine.Settings.SavedProgressSeconds, 0, maxSeconds);
             return TimeSpan.FromTicks(seconds * TimeSpan.TicksPerSecond);
         }
     }
@@ -497,9 +497,9 @@ public sealed partial class TimerViewModel : ObservableObject
     private void StartStop() => _engine.StartStop();
 
     [RelayCommand]
-    private void ContinueCountUp()
+    private void ContinueFromSavedTime()
     {
-        var result = _engine.ContinueCountUp();
+        var result = _engine.ContinueFromSavedTime();
         AdjustmentErrorMessage = result.Status == CommandStatus.Rejected ? result.Message : null;
     }
 
@@ -692,8 +692,8 @@ public sealed partial class TimerViewModel : ObservableObject
         StartStopLabel = IsRunning ? "Stop" : "Start";
         PauseResumeLabel = IsPaused ? "Resume" : "Pause";
         StatusText = IsRunning ? "Running" : IsPaused ? "Paused" : IsFinished ? "Finished" : "Idle";
-        OnPropertyChanged(nameof(HasSavedCountUp));
-        OnPropertyChanged(nameof(ContinueCountUpLabel));
+        OnPropertyChanged(nameof(HasSavedTime));
+        OnPropertyChanged(nameof(ContinueFromSavedTimeLabel));
     }
 
     private void ApplyText(string text)

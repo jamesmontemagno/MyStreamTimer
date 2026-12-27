@@ -109,31 +109,39 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
 
     public void StartStop() => ExecuteStartStop(true);
 
-    /// <summary>Starts a count-up from its last saved elapsed time without changing its configured start value.</summary>
-    public CommandResult ContinueCountUp()
+    /// <summary>Starts from saved countdown remaining time or count-up elapsed time, without changing settings.</summary>
+    public CommandResult ContinueFromSavedTime()
     {
-        if (!Kind.IsCountUp() || State != TimerState.Idle)
-            return new(CommandStatus.Ignored, "Only a stopped count-up can continue from its saved time.");
-
-        var savedSeconds = settings.LastCountUpElapsedSeconds;
-        if (savedSeconds <= 0)
-            return new(CommandStatus.Ignored, "There is no saved count-up time to continue.");
-
-        try
+        lock (locker)
         {
-            var ticks = checked(savedSeconds * TimeSpan.TicksPerSecond);
-            _ = clock.Now.AddTicks(ticks);
-            extraTicksForUp = ticks;
-            bootMins = -1;
-            var result = ExecuteStartStop();
-            if (!result.Applied)
+            if (disposed)
+                return ShuttingDown;
+            if (IsTime || State != TimerState.Idle)
+                return new(CommandStatus.Ignored, "Only a stopped countdown or count-up can continue from its saved time.");
+
+            var savedSeconds = settings.SavedProgressSeconds;
+            if (savedSeconds <= 0)
+                return new(CommandStatus.Ignored, "There is no saved time to continue.");
+
+            if (IsDown)
+                return ExecuteStartStop(countdownSeconds: savedSeconds);
+
+            try
+            {
+                var ticks = checked(savedSeconds * TimeSpan.TicksPerSecond);
+                _ = clock.Now.AddTicks(ticks);
+                extraTicksForUp = ticks;
+                bootMins = -1;
+                var result = ExecuteStartStop();
+                if (!result.Applied)
+                    extraTicksForUp = 0;
+                return result;
+            }
+            catch (Exception ex) when (ex is ArgumentOutOfRangeException or OverflowException)
+            {
                 extraTicksForUp = 0;
-            return result;
-        }
-        catch (Exception ex) when (ex is ArgumentOutOfRangeException or OverflowException)
-        {
-            extraTicksForUp = 0;
-            return InvalidDuration;
+                return InvalidDuration;
+            }
         }
     }
 
@@ -153,7 +161,7 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
             if (State == TimerState.Paused || outputNeedsClear)
             {
                 if (Kind.IsCountUp() && State == TimerState.Paused)
-                    SaveCountUpElapsed(TimeSpan.FromTicks(extraTicksForUp));
+                    SaveProgress(TimeSpan.FromTicks(extraTicksForUp));
                 StopLoop();
                 bootMins = -1;
                 extraTicksForUp = 0;
@@ -196,12 +204,16 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
             if (prevBusy)
             {
                 if (currentIsDown)
-                    bootMins = (float)(endTime - clock.Now).TotalMinutes;
+                {
+                    var remaining = endTime - clock.Now;
+                    bootMins = (float)remaining.TotalMinutes;
+                    SaveProgress(remaining);
+                }
                 else
                 {
                     var elapsed = clock.Now.AddTicks(extraTicksForUp) - startTime;
                     extraTicksForUp = elapsed.Ticks;
-                    SaveCountUpElapsed(elapsed);
+                    SaveProgress(elapsed);
                 }
                 State = TimerState.Paused;
             }
@@ -294,14 +306,18 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
             try
             {
                 if (IsDown)
+                {
                     endTime = endTime.AddMinutes(minutes);
+                    if (IsBusy)
+                        SaveProgress(endTime - clock.Now);
+                }
                 else
                 {
                     var ticks = checked(extraTicksForUp + TimeSpan.FromMinutes(minutes).Ticks);
                     var adjustedNow = clock.Now.AddTicks(ticks);
                     extraTicksForUp = ticks;
                     if (Kind.IsCountUp() && IsBusy)
-                        SaveCountUpElapsed(adjustedNow - startTime);
+                        SaveProgress(adjustedNow - startTime);
                 }
                 return CommandResult.Success;
             }
@@ -325,7 +341,7 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
 
     readonly record struct RunTiming(float Minutes, DateTime Start, DateTime End);
 
-    bool TryCalculateTiming(float minutes, long extraTicks, out RunTiming timing)
+    bool TryCalculateTiming(float minutes, long extraTicks, out RunTiming timing, long? countdownSeconds = null)
     {
         timing = default;
         if (!float.IsFinite(minutes))
@@ -333,6 +349,12 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
         try
         {
             var now = clock.Now;
+            if (countdownSeconds is long savedSeconds)
+            {
+                timing = new((float)(savedSeconds / 60.0), now, now.AddSeconds(savedSeconds));
+                return true;
+            }
+
             var effectiveExtraTicks = minutes >= 0 ? 0 : extraTicks;
             var seconds = 0;
             if (minutes < 0)
@@ -363,7 +385,7 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
         }
     }
 
-    CommandResult ExecuteStartStop(bool forceReset = false)
+    CommandResult ExecuteStartStop(bool forceReset = false, long? countdownSeconds = null)
     {
         RunTiming timing = default;
         bool wasBusy;
@@ -373,9 +395,10 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
                 return ShuttingDown;
             // Completion may run during target preparation; keep the chosen transition and its timing together.
             wasBusy = IsBusy;
-            if (wasBusy && forceReset && Kind.IsCountUp())
-                SaveCountUpElapsed(GetCountUpElapsed());
-            if (!wasBusy && !TryCalculateTiming(forceReset ? -1 : bootMins, forceReset ? 0 : extraTicksForUp, out timing))
+            if (wasBusy && forceReset && !IsTime)
+                SaveProgress(IsDown ? endTime - clock.Now : GetCountUpElapsed());
+            if (!wasBusy && !TryCalculateTiming(forceReset ? -1 : bootMins, forceReset ? 0 : extraTicksForUp,
+                    out timing, countdownSeconds))
             {
                 CountdownOutput = $"INIT: {InvalidDuration.Message}";
                 return InvalidDuration;
@@ -460,8 +483,8 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
 
             startTime = timing.Start;
             endTime = timing.End;
-            if (Kind.IsCountUp())
-                SaveCountUpElapsed(GetCountUpElapsed());
+            if (!IsTime)
+                SaveProgress(IsDown ? endTime - startTime : GetCountUpElapsed());
             prevTime = TimeSpan.FromDays(1);
             firstTime = true;
 
@@ -506,10 +529,17 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
 
                 if (currentIsDown)
                 {
-                    DateTime end;
-                    lock (locker) end = endTime;
+                    TimeSpan elapsed;
+                    lock (locker)
+                    {
+                        if (token.IsCancellationRequested)
+                            return;
+                        now = clock.Now;
+                        elapsed = endTime - now;
+                        SaveProgress(elapsed);
+                    }
 
-                    if (now >= end)
+                    if (elapsed <= TimeSpan.Zero)
                     {
                         lock (locker)
                         {
@@ -537,7 +567,6 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
                         return;
                     }
 
-                    var elapsed = end - now;
                     delayMs = MillisUntilNextSecondBoundaryDown(elapsed);
                     if (SameSecond(prevTime, elapsed) && !firstTime)
                         goto Delay;
@@ -568,7 +597,7 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
                         if (token.IsCancellationRequested)
                             return;
                         elapsed = clock.Now.AddTicks(extraTicksForUp) - startTime;
-                        SaveCountUpElapsed(elapsed);
+                        SaveProgress(elapsed);
                     }
                     // The first sample after a start/resume only establishes the baseline, so a count-up that is
                     // already past its target never plays; afterwards it plays the first time the target is crossed.
@@ -633,11 +662,13 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
             ? TimeSpan.FromTicks(extraTicksForUp)
             : clock.Now.AddTicks(extraTicksForUp) - startTime;
 
-    void SaveCountUpElapsed(TimeSpan elapsed)
+    void SaveProgress(TimeSpan progress)
     {
-        var seconds = Math.Max(0, elapsed.Ticks / TimeSpan.TicksPerSecond);
-        if (settings.LastCountUpElapsedSeconds != seconds)
-            settings.LastCountUpElapsedSeconds = seconds;
+        var seconds = Math.Max(0, progress.Ticks / TimeSpan.TicksPerSecond);
+        if (IsDown && progress.Ticks % TimeSpan.TicksPerSecond > 0)
+            seconds++;
+        if (settings.SavedProgressSeconds != seconds)
+            settings.SavedProgressSeconds = seconds;
     }
 
     bool WriteTimeToDisk(string text, CancellationToken token = default)
@@ -680,8 +711,10 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
         {
             if (disposed)
                 return;
-            if (Kind.IsCountUp() && State is TimerState.Running or TimerState.Paused)
-                SaveCountUpElapsed(GetCountUpElapsed());
+            if (IsDown && IsBusy)
+                SaveProgress(endTime - clock.Now);
+            else if (Kind.IsCountUp() && State is TimerState.Running or TimerState.Paused)
+                SaveProgress(GetCountUpElapsed());
             disposed = true;
             StopLoop();
             State = TimerState.Idle;

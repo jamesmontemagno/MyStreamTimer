@@ -237,13 +237,13 @@
                                 Style="{StaticResource TimerPrimaryActionButtonStyle}"
                                 ToolTipService.ToolTip="Start or stop the timer (Space)" />
                             <Button
-                                x:Name="ContinueCountUpButton"
-                                AutomationProperties.AutomationId="ContinueCountUpButton"
-                                AutomationProperties.Name="{x:Bind ViewModel.ContinueCountUpLabel, Mode=OneWay}"
-                                Command="{x:Bind ViewModel.ContinueCountUpCommand, Mode=OneWay}"
-                                Content="{x:Bind ViewModel.ContinueCountUpLabel, Mode=OneWay}"
+                                x:Name="ContinueFromSavedTimeButton"
+                                AutomationProperties.AutomationId="ContinueFromSavedTimeButton"
+                                AutomationProperties.Name="{x:Bind ViewModel.ContinueFromSavedTimeLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.ContinueFromSavedTimeCommand, Mode=OneWay}"
+                                Content="{x:Bind ViewModel.ContinueFromSavedTimeLabel, Mode=OneWay}"
                                 Style="{StaticResource TimerActionButtonStyle}"
-                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.HasSavedCountUp), Mode=OneWay}" />
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.HasSavedTime), Mode=OneWay}" />
                             <Button
                                 x:Name="PauseResumeButton"
                                 AutomationProperties.AutomationId="PauseResumeButton"

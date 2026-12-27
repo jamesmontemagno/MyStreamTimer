@@ -245,13 +245,17 @@ final class LegacySettingsStore: ObservableObject {
         )
     }
 
-    func lastCountUpElapsedSeconds(for kind: TimerKind) -> Int64 {
-        max(0, Int64(defaults.integer(forKey: "LastCountUpElapsedSeconds_\(kind.rawValue)")))
+    private func savedProgressKey(for kind: TimerKind) -> String {
+        "\(kind.isCountdown ? "LastCountdownRemainingSeconds" : "LastCountUpElapsedSeconds")_\(kind.rawValue)"
     }
 
-    func saveCountUpElapsedSeconds(_ seconds: Int64, for kind: TimerKind) {
-        guard kind.isCountUp else { return }
-        defaults.set(max(0, seconds), forKey: "LastCountUpElapsedSeconds_\(kind.rawValue)")
+    func savedProgressSeconds(for kind: TimerKind) -> Int64 {
+        max(0, Int64(defaults.integer(forKey: savedProgressKey(for: kind))))
+    }
+
+    func saveProgressSeconds(_ seconds: Int64, for kind: TimerKind) {
+        guard kind != .time else { return }
+        defaults.set(max(0, seconds), forKey: savedProgressKey(for: kind))
     }
 
     func saveConfiguration(_ config: TimerConfiguration, for kind: TimerKind) {

@@ -47,9 +47,9 @@ final class CommandBoundaryTests: XCTestCase {
                 (try? String(contentsOf: file)) == "24:00:00"
             }
             await controller.stop(clearOutput: true)
-            XCTAssertEqual(controller.savedCountUpElapsedSeconds, 24 * 60 * 60)
+            XCTAssertEqual(controller.savedProgressSeconds, 24 * 60 * 60)
 
-            controller.continueCountUp()
+            controller.continueFromSavedTime()
             try await self.waitForCondition("Continue resumes from the saved 24-hour value") {
                 (try? String(contentsOf: file)) == "24:00:00"
             }
@@ -99,7 +99,39 @@ final class CommandBoundaryTests: XCTestCase {
                 (try? String(contentsOf: file)) == "00:05:00"
             }
             await controller.stop(clearOutput: true)
-            XCTAssertEqual(controller.savedCountUpElapsedSeconds, 5 * 60)
+            XCTAssertEqual(controller.savedProgressSeconds, 5 * 60)
+        }
+    }
+
+    func testCountdownContinuesSavedRemainingTimeAndClearsItAtZero() async throws {
+        let clock = CountdownTestClock()
+        try await withControllerAndDirectory(.countdown, now: { clock.now() }) { controller, directory in
+            controller.minutes = 2
+            controller.seconds = 13
+            let file = directory.appendingPathComponent(controller.fileName)
+            XCTAssertFalse(controller.canContinueFromSavedTime)
+            controller.start()
+            clock.advance(seconds: 40)
+            controller.adjustBy(minutes: -1)
+            controller.pauseResume()
+            clock.advance(seconds: 3_600)
+            await controller.stop(clearOutput: true)
+            XCTAssertTrue(controller.canContinueFromSavedTime)
+            XCTAssertEqual(controller.savedProgressSeconds, 33)
+
+            controller.continueFromSavedTime()
+            try await self.waitForCondition("Continue starts from the saved remaining time") {
+                (try? String(contentsOf: file)) == "Starting in 00:00:33"
+            }
+            clock.advance(seconds: 33)
+            try await self.waitForCondition("Countdown reaches zero") { !controller.isRunning }
+            XCTAssertFalse(controller.canContinueFromSavedTime)
+            XCTAssertEqual(controller.savedProgressSeconds, 0)
+
+            controller.start()
+            try await self.waitForCondition("Start still uses the configured duration") {
+                (try? String(contentsOf: file)) == "Starting in 00:02:13"
+            }
         }
     }
 

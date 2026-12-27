@@ -31,7 +31,7 @@ actor TimerEngine {
     }
 
     enum Event: Sendable {
-        case rendered(generation: UInt64, text: String, countUpElapsed: TimeInterval?)
+        case rendered(generation: UInt64, text: String, progress: TimeInterval)
         case writeSucceeded(
             generation: UInt64,
             refreshedBookmark: Data?,
@@ -123,9 +123,8 @@ actor TimerEngine {
                 ))
                 return
             }
-            let countUpElapsed = elapsedCountUpInterval(configuration, now: now)
             let text = formattedOutput(configuration, now: now)
-            emit(.rendered(generation: configuration.generation, text: text, countUpElapsed: countUpElapsed))
+            emit(.rendered(generation: configuration.generation, text: text, progress: max(0, interval)))
 
             guard !Task.isCancelled, isCurrent(configuration.generation) else { return }
 
@@ -173,7 +172,9 @@ actor TimerEngine {
             let retryDate = shouldRetryWrite
                 ? now.addingTimeInterval(1)
                 : nextTransition
-            let wakeDate = min(nextTransition, retryDate)
+            // Save remaining seconds even when the output template updates less often.
+            let checkpointDate = configuration.mode == .countdown ? now.addingTimeInterval(1) : nextTransition
+            let wakeDate = min(nextTransition, retryDate, checkpointDate)
             // Long static countdowns must not overflow the nanosecond conversion.
             let delay = min(86_400, max(0.01, wakeDate.timeIntervalSince(self.now())))
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))

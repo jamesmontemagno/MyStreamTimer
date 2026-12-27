@@ -173,14 +173,14 @@ struct SingleTimerView: View {
                 }
             }
 
-            if controller.kind.isCountUp, !controller.isRunning, controller.savedCountUpElapsedSeconds > 0 {
+            if controller.canContinueFromSavedTime {
                 Button {
-                    controller.continueCountUp()
+                    controller.continueFromSavedTime()
                 } label: {
-                    Label(controller.continueCountUpTitle, systemImage: "arrow.uturn.forward")
+                    Label(controller.continueFromSavedTimeTitle, systemImage: "arrow.uturn.forward")
                 }
                 .buttonStyle(AppActionButtonStyle())
-                .help("Continue from the last saved count-up time.")
+                .help(controller.kind.isCountdown ? "Continue with the saved time remaining." : "Continue from the last saved count-up time.")
             }
         }
         .padding(14)

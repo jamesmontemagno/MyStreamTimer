@@ -19,6 +19,7 @@ public sealed class TimerSettings
     const string UseMinutesKey = "UseMinutes";
     const string FinishAtTimeKey = "FinishAtTime";
     const string LastCountUpElapsedSecondsKey = "LastCountUpElapsedSeconds";
+    const string LastCountdownRemainingSecondsKey = "LastCountdownRemainingSeconds";
     public const string EndSoundKey = "key_end_sound";
     public const string CustomEndSoundPathKey = "key_custom_end_sound_path";
     public const string SoundAtMinutesKey = "key_sound_minutes";
@@ -50,10 +51,12 @@ public sealed class TimerSettings
     public bool ShowAmPm { get => store.GetBool(Key(ShowAmPmKey), false); set => store.Set(Key(ShowAmPmKey), value); }
     public int OutputStyle { get => store.GetInt(Key(OutputStyleKey), 0); set => store.Set(Key(OutputStyleKey), value); }
     public bool UseMinutes { get => store.GetBool(Key(UseMinutesKey), true); set => store.Set(Key(UseMinutesKey), value); }
-    public long LastCountUpElapsedSeconds
+    string SavedProgressKey => Key(Kind.IsCountdown() ? LastCountdownRemainingSecondsKey : LastCountUpElapsedSecondsKey);
+
+    public long SavedProgressSeconds
     {
-        get => Math.Max(0, store.GetLong(Key(LastCountUpElapsedSecondsKey), 0));
-        set => store.Set(Key(LastCountUpElapsedSecondsKey), Math.Max(0, value));
+        get => Math.Max(0, store.GetLong(SavedProgressKey, 0));
+        set => store.Set(SavedProgressKey, Math.Max(0, value));
     }
 
     void MigrateBuiltInOutput()
