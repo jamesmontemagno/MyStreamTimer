@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Globalization;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
+using MyStreamTimer.Core.Timers;
 using MyStreamTimer.WinUI.Services;
 using MyStreamTimer.WinUI.ViewModels;
 
@@ -143,6 +145,36 @@ public sealed partial class TimerPage : Page
         HeroCard.Translation = vm.IsRunning ? new System.Numerics.Vector3(0, 0, 24) : System.Numerics.Vector3.Zero;
     }
 
+    private void OnUseTotalHoursTemplate(object sender, RoutedEventArgs e) =>
+        ViewModel.Output = OutputFormatter.TotalHoursTemplate;
+
+    private void OnUseDaysTemplate(object sender, RoutedEventArgs e) =>
+        ViewModel.Output = "{0:d:hh:mm:ss}";
+
+    private void OnUseCountdownTemplate(object sender, RoutedEventArgs e) =>
+        ViewModel.Output = ViewModel.DefaultOutputTemplate;
+
+    private void OnSubtractOneMinuteClick(SplitButton sender, SplitButtonClickEventArgs args) =>
+        ViewModel.AdjustMinutes(-1);
+
+    private void OnAddOneMinuteClick(SplitButton sender, SplitButtonClickEventArgs args) =>
+        ViewModel.AdjustMinutes(1);
+
+    private void OnQuickAdjustmentClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string value }
+            && double.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes))
+        {
+            ViewModel.AdjustMinutes(minutes);
+        }
+    }
+
+    private void OnSubtractCustomMinutesClick(object sender, RoutedEventArgs e) =>
+        ViewModel.AdjustMinutes(-SubtractCustomMinutesBox.Value);
+
+    private void OnAddCustomMinutesClick(object sender, RoutedEventArgs e) =>
+        ViewModel.AdjustMinutes(AddCustomMinutesBox.Value);
+
     // ---------------- Time mode (Duration | Clock time) ----------------
 
     private void SyncTimeModeSelector()
@@ -243,5 +275,5 @@ public sealed partial class TimerPage : Page
         FocusManager.GetFocusedElement(XamlRoot) is TextBox or RichEditBox or PasswordBox or NumberBox or AutoSuggestBox or ComboBox or TimePicker;
 
     private bool IsSpaceActivatedControlFocused() =>
-        FocusManager.GetFocusedElement(XamlRoot) is ButtonBase or ToggleSwitch or Selector or SelectorBarItem or Expander;
+        FocusManager.GetFocusedElement(XamlRoot) is ButtonBase or SplitButton or ToggleSwitch or Selector or SelectorBarItem or Expander;
 }

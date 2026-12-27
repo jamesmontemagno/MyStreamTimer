@@ -18,6 +18,9 @@ public sealed class TimerSettings
     const string OutputStyleKey = "key_output_style";
     const string UseMinutesKey = "UseMinutes";
     const string FinishAtTimeKey = "FinishAtTime";
+    public const string LastCountUpElapsedSecondsKey = "LastCountUpElapsedSeconds";
+    public const string LastCountdownRemainingSecondsKey = "LastCountdownRemainingSeconds";
+    public const string OutputTemplateMigratedKey = "OutputTemplateMigrated";
     public const string EndSoundKey = "key_end_sound";
     public const string CustomEndSoundPathKey = "key_custom_end_sound_path";
     public const string SoundAtMinutesKey = "key_sound_minutes";
@@ -32,6 +35,7 @@ public sealed class TimerSettings
         this.store = store;
         Kind = kind;
         id = kind.Id();
+        MigrateBuiltInOutput();
     }
 
     public TimerKind Kind { get; }
@@ -48,6 +52,29 @@ public sealed class TimerSettings
     public bool ShowAmPm { get => store.GetBool(Key(ShowAmPmKey), false); set => store.Set(Key(ShowAmPmKey), value); }
     public int OutputStyle { get => store.GetInt(Key(OutputStyleKey), 0); set => store.Set(Key(OutputStyleKey), value); }
     public bool UseMinutes { get => store.GetBool(Key(UseMinutesKey), true); set => store.Set(Key(UseMinutesKey), value); }
+    string SavedProgressKey => Key(Kind.IsCountdown() ? LastCountdownRemainingSecondsKey : LastCountUpElapsedSecondsKey);
+
+    public long SavedProgressSeconds
+    {
+        get => Math.Max(0, store.GetLong(SavedProgressKey, 0));
+        set => store.Set(SavedProgressKey, Math.Max(0, value));
+    }
+
+    void MigrateBuiltInOutput()
+    {
+        var migratedKey = Key(OutputTemplateMigratedKey);
+        if ((!Kind.IsCountdown() && !Kind.IsCountUp()) || store.GetBool(migratedKey, false))
+            return;
+
+        // Runs once per timer so a wrapping template chosen after the upgrade is preserved.
+        var oldDefault = Kind.IsCountUp()
+            ? @"{0:hh\:mm\:ss}"
+            : @"Starting in {0:hh\:mm\:ss}";
+        var outputKey = Key(OutputKey);
+        if (store.Contains(outputKey) && store.GetString(outputKey, string.Empty) == oldDefault)
+            store.Set(outputKey, Kind.DefaultOutput());
+        store.Set(migratedKey, true);
+    }
 
     /// <summary>
     /// Time-of-day to finish at. Stored as <see cref="TimeSpan.Ticks"/> (long); <c>-1</c>/missing means

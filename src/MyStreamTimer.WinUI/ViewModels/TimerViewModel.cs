@@ -17,9 +17,10 @@ namespace MyStreamTimer.WinUI.ViewModels;
 public sealed partial class TimerViewModel : ObservableObject
 {
     private const string ProStyleSuffix = " · Pro";
-    private const string CountUpFallbackPreview = "00:00:00";
+    private const int MaxDurationHours = 999;
 
     private readonly TimerEngine _engine;
+    private TimerState? _lastRefreshedState;
     private readonly GlobalSettings _global;
     private readonly ProEntitlement _pro;
     private readonly ClipboardService _clipboard;
@@ -123,6 +124,10 @@ public sealed partial class TimerViewModel : ObservableObject
     public partial string? ErrorMessage { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAdjustmentError))]
+    public partial string? AdjustmentErrorMessage { get; set; }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ResetCommand))]
     [NotifyCanExecuteChangedFor(nameof(AddMinuteCommand))]
     [NotifyCanExecuteChangedFor(nameof(SubtractMinuteCommand))]
@@ -161,30 +166,55 @@ public sealed partial class TimerViewModel : ObservableObject
     public partial IReadOnlyList<string> OutputStyleOptions { get; set; }
 
     public bool HasError => ErrorMessage is not null;
+    public bool HasAdjustmentError => AdjustmentErrorMessage is not null;
     public bool HasValidationError => OutputValidationMessage is not null;
+    public bool HasSavedTime => IsNotTime && IsIdle && _engine.Settings.SavedProgressSeconds > 0;
+    public string ContinueFromSavedTimeLabel => $"Continue from {OutputFormatter.FormatElapsed(SavedTime, OutputFormatter.TotalHoursStyleIndex, string.Empty)}";
+    private TimeSpan SavedTime
+    {
+        get
+        {
+            var maxSeconds = TimeSpan.MaxValue.Ticks / TimeSpan.TicksPerSecond;
+            var seconds = Math.Clamp(_engine.Settings.SavedProgressSeconds, 0, maxSeconds);
+            return TimeSpan.FromTicks(seconds * TimeSpan.TicksPerSecond);
+        }
+    }
 
     /// <summary>True when the custom template text box applies (non-clock timer rendering with the Custom style).</summary>
     public bool IsCustomFormat => !IsTime && _engine.EffectiveOutputStyle == 0;
+
+    public string TimeSectionHeader => IsCountUp ? "Start at" : "Time";
+    public bool ShowDurationInputs => IsCountUp || UseMinutes;
+    public string DefaultOutputTemplate => Kind.DefaultOutput();
 
     public string FilePath => Path.Combine(_global.DirectoryPath, FileName);
 
     // ---------------- settings pass-through ----------------
 
+    // Settings keep storing total minutes for automation and legacy compatibility; the UI splits them into hours + minutes.
+    public double Hours
+    {
+        get => _engine.Settings.Minutes / 60;
+        set => SetTotalMinutes(ClampToInt(value, 0, MaxDurationHours) * 60 + _engine.Settings.Minutes % 60);
+    }
+
     public double Minutes
     {
-        get => _engine.Settings.Minutes;
-        set
-        {
-            var minutes = ClampToInt(value, 0, 1000);
-            if (minutes == _engine.Settings.Minutes)
-            {
-                return;
-            }
+        get => _engine.Settings.Minutes % 60;
+        set => SetTotalMinutes(_engine.Settings.Minutes / 60 * 60 + ClampToInt(value, 0, 59));
+    }
 
-            _engine.Settings.Minutes = minutes;
-            OnPropertyChanged();
-            RefreshPreview();
+    private void SetTotalMinutes(int totalMinutes)
+    {
+        if (totalMinutes == _engine.Settings.Minutes)
+        {
+            return;
         }
+
+        _engine.Settings.Minutes = totalMinutes;
+        OnPropertyChanged(nameof(Hours));
+        OnPropertyChanged(nameof(Minutes));
+        RefreshPreview();
     }
 
     public double Seconds
@@ -217,11 +247,12 @@ public sealed partial class TimerViewModel : ObservableObject
             _engine.Settings.UseMinutes = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(UseClockTime));
+            OnPropertyChanged(nameof(ShowDurationInputs));
             RefreshPreview();
         }
     }
 
-    public bool UseClockTime => !UseMinutes;
+    public bool UseClockTime => IsCountdown && !UseMinutes;
 
     public TimeSpan FinishAtTime
     {
@@ -446,7 +477,7 @@ public sealed partial class TimerViewModel : ObservableObject
             return true;
         }
 
-        if (value != 0 && !IsTime && !_pro.IsPro)
+        if (!OutputFormatter.IsFreeElapsedStyle(value) && !IsTime && !_pro.IsPro)
         {
             ProRequired?.Invoke(this, "Additional output formats are a Pro feature — head over to the Pro page to upgrade.");
             // Re-publish the stored value on the next dispatcher tick so the two-way binding snaps back.
@@ -466,6 +497,13 @@ public sealed partial class TimerViewModel : ObservableObject
     [RelayCommand]
     private void StartStop() => _engine.StartStop();
 
+    [RelayCommand]
+    private void ContinueFromSavedTime()
+    {
+        var result = _engine.ContinueFromSavedTime();
+        AdjustmentErrorMessage = result.Status == CommandStatus.Rejected ? result.Message : null;
+    }
+
     /// <summary>Forces the timer to Idle (Running or Paused); used by the dashboard's Stop all.</summary>
     public void Stop() => _engine.Stop();
 
@@ -481,6 +519,12 @@ public sealed partial class TimerViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private void SubtractMinute() => _engine.AddMinutes(-1);
 
+    public void AdjustMinutes(double minutes)
+    {
+        var result = _engine.AddMinutes(minutes);
+        AdjustmentErrorMessage = result.Status == CommandStatus.Rejected ? result.Message : null;
+    }
+
     [RelayCommand]
     private void CopyFilePath()
     {
@@ -491,7 +535,10 @@ public sealed partial class TimerViewModel : ObservableObject
     [RelayCommand]
     private void CopyStartUrl()
     {
-        var url = UrlCommandParser.Build(Kind, CommandAction.Start, IsTime ? null : Minutes);
+        var settings = _engine.Settings;
+        var url = IsTime || settings.Seconds == 0
+            ? UrlCommandParser.Build(Kind, CommandAction.Start, IsTime ? null : settings.Minutes)
+            : UrlCommandParser.Build(Kind, CommandAction.Start, settings.Minutes * 60L + settings.Seconds, valueIsSeconds: true);
         _clipboard.SetText(url);
         Copied?.Invoke(this, "Start URL copied");
     }
@@ -636,6 +683,12 @@ public sealed partial class TimerViewModel : ObservableObject
     private void RefreshState()
     {
         var state = _engine.State;
+        if (_lastRefreshedState is { } previous && previous != state)
+        {
+            AdjustmentErrorMessage = null;
+        }
+
+        _lastRefreshedState = state;
         IsRunning = state == TimerState.Running;
         IsPaused = state == TimerState.Paused;
         if (IsRunning)
@@ -649,6 +702,8 @@ public sealed partial class TimerViewModel : ObservableObject
         StartStopLabel = IsRunning ? "Stop" : "Start";
         PauseResumeLabel = IsPaused ? "Resume" : "Pause";
         StatusText = IsRunning ? "Running" : IsPaused ? "Paused" : IsFinished ? "Finished" : "Idle";
+        OnPropertyChanged(nameof(HasSavedTime));
+        OnPropertyChanged(nameof(ContinueFromSavedTimeLabel));
     }
 
     private void ApplyText(string text)
@@ -703,12 +758,14 @@ public sealed partial class TimerViewModel : ObservableObject
                 return;
             }
 
-            var span = IsCountUp ? TimeSpan.Zero : UseMinutes ? TimeSpan.FromMinutes(Minutes) + TimeSpan.FromSeconds(Seconds) : RemainingUntil(FinishAtTime);
+            var span = ShowDurationInputs
+                ? TimeSpan.FromMinutes(_engine.Settings.Minutes) + TimeSpan.FromSeconds(Seconds)
+                : RemainingUntil(FinishAtTime);
             PreviewText = OutputFormatter.FormatElapsed(span, style, Output);
         }
         catch (FormatException)
         {
-            PreviewText = IsCountUp ? CountUpFallbackPreview : OutputFormatter.FormatElapsed(TimeSpan.Zero, 1, string.Empty);
+            PreviewText = "Invalid format";
         }
     }
 
@@ -733,13 +790,13 @@ public sealed partial class TimerViewModel : ObservableObject
             return options;
         }
 
-        return options.Select((name, index) => index == 0 ? name : name + ProStyleSuffix).ToList();
+        return options.Select((name, index) => OutputFormatter.IsFreeElapsedStyle(index) ? name : name + ProStyleSuffix).ToList();
     }
 
     private static string? Validate(string template) =>
         OutputFormatter.IsValidTemplate(template)
             ? null
-            : @"This format can't be rendered. Use a .NET TimeSpan template such as {0:hh\:mm\:ss}.";
+            : $"This format can't be rendered. Try {OutputFormatter.TotalHoursTemplate} for total hours.";
 
     private static bool IsErrorText(string text) =>
         text == OutputFormatter.InvalidFormatMessage

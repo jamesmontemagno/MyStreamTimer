@@ -3,6 +3,13 @@ import Foundation
 typealias TimerOutputWriter = @Sendable (String, TimerOutputDestination) async throws -> Data?
 
 actor TimerEngine {
+    nonisolated static let totalHoursStyle = 4
+    nonisolated static let totalHoursTemplate = "{0:total-hours}"
+
+    nonisolated static func isProElapsedStyle(_ style: Int) -> Bool {
+        style > 0 && style != totalHoursStyle
+    }
+
     enum Mode: Sendable {
         case countdown
         case countUp
@@ -24,7 +31,7 @@ actor TimerEngine {
     }
 
     enum Event: Sendable {
-        case rendered(generation: UInt64, text: String, countUpElapsed: TimeInterval?)
+        case rendered(generation: UInt64, text: String, progress: TimeInterval)
         case writeSucceeded(
             generation: UInt64,
             refreshedBookmark: Data?,
@@ -116,9 +123,8 @@ actor TimerEngine {
                 ))
                 return
             }
-            let countUpElapsed = elapsedCountUpInterval(configuration, now: now)
             let text = formattedOutput(configuration, now: now)
-            emit(.rendered(generation: configuration.generation, text: text, countUpElapsed: countUpElapsed))
+            emit(.rendered(generation: configuration.generation, text: text, progress: max(0, interval)))
 
             guard !Task.isCancelled, isCurrent(configuration.generation) else { return }
 
@@ -166,7 +172,9 @@ actor TimerEngine {
             let retryDate = shouldRetryWrite
                 ? now.addingTimeInterval(1)
                 : nextTransition
-            let wakeDate = min(nextTransition, retryDate)
+            // Checkpoint saved progress every second even when the output template updates less often.
+            let checkpointDate = configuration.mode == .time ? nextTransition : now.addingTimeInterval(1)
+            let wakeDate = min(nextTransition, retryDate, checkpointDate)
             // Long static countdowns must not overflow the nanosecond conversion.
             let delay = min(86_400, max(0.01, wakeDate.timeIntervalSince(self.now())))
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
@@ -290,7 +298,7 @@ actor TimerEngine {
         }
 
         guard configuration.outputStyle == 0 else { return .second }
-        let pattern = configuration.output.isEmpty ? "{0:hh:mm:ss}" : configuration.output
+        let pattern = configuration.output.isEmpty ? Self.totalHoursTemplate : configuration.output
         guard let regex = try? NSRegularExpression(pattern: #"\{0:([^}]*)\}"#) else {
             return .static
         }
@@ -315,14 +323,14 @@ actor TimerEngine {
             let remaining = max(0, configuration.endDate.timeIntervalSince(now))
             return remaining <= 0
                 ? configuration.finishText
-                : formattedInterval(remaining, configuration: configuration)
+                : Self.formatElapsed(remaining, style: configuration.outputStyle, template: configuration.output)
 
         case .countUp:
             let elapsed = max(
                 0,
                 now.timeIntervalSince(configuration.startDate) + configuration.initialElapsed
             )
-            return formattedInterval(elapsed, configuration: configuration)
+            return Self.formatElapsed(elapsed, style: configuration.outputStyle, template: configuration.output)
         }
     }
 
@@ -352,11 +360,8 @@ actor TimerEngine {
         return formatter.string(from: now)
     }
 
-    private func formattedInterval(
-        _ interval: TimeInterval,
-        configuration: Configuration
-    ) -> String {
-        switch configuration.outputStyle {
+    nonisolated static func formatElapsed(_ interval: TimeInterval, style: Int, template: String) -> String {
+        switch style {
         case 1:
             return formatAuto(interval)
         case 2:
@@ -364,15 +369,17 @@ actor TimerEngine {
         case 3:
             let totalSeconds = Int(floor(interval))
             return "\(formattedNumber(totalSeconds / 60)):\(String(format: "%02d", totalSeconds % 60))"
+        case Self.totalHoursStyle:
+            return formatTotalHours(interval)
         default:
             return renderCustomOutput(
-                configuration.output.isEmpty ? "{0:hh:mm:ss}" : configuration.output,
+                template.isEmpty ? totalHoursTemplate : template,
                 interval: interval
             )
         }
     }
 
-    private func formatAuto(_ interval: TimeInterval) -> String {
+    private nonisolated static func formatAuto(_ interval: TimeInterval) -> String {
         let totalSeconds = max(0, Int(floor(interval)))
         let days = totalSeconds / 86_400
         let hours = (totalSeconds % 86_400) / 3_600
@@ -394,7 +401,7 @@ actor TimerEngine {
         return secs >= 10 ? String(format: "%02d", secs) : formattedNumber(secs)
     }
 
-    private func renderCustomOutput(_ pattern: String, interval: TimeInterval) -> String {
+    nonisolated static func renderCustomOutput(_ pattern: String, interval: TimeInterval) -> String {
         guard let regex = try? NSRegularExpression(pattern: #"\{0:([^}]*)\}"#) else {
             return pattern
         }
@@ -416,7 +423,15 @@ actor TimerEngine {
         return rendered
     }
 
-    private func formattedToken(_ token: String, interval: TimeInterval) -> String {
+    private nonisolated static func formatTotalHours(_ interval: TimeInterval) -> String {
+        let totalSeconds = max(0, Int(floor(interval)))
+        return String(format: "%02lld:%02d:%02d", Int64(totalSeconds / 3_600), (totalSeconds % 3_600) / 60, totalSeconds % 60)
+    }
+
+    private nonisolated static func formattedToken(_ token: String, interval: TimeInterval) -> String {
+        if token == "total-hours" {
+            return formatTotalHours(interval)
+        }
         let totalSeconds = max(0, Int(floor(interval)))
         let days = totalSeconds / 86_400
         let hours = (totalSeconds % 86_400) / 3_600
@@ -442,7 +457,7 @@ actor TimerEngine {
         return value
     }
 
-    private func formattedNumber(_ value: Int) -> String {
+    private nonisolated static func formattedNumber(_ value: Int) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.maximumFractionDigits = 0

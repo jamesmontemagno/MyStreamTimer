@@ -22,6 +22,119 @@ private nonisolated final class CountdownTestClock: @unchecked Sendable {
 
 @MainActor
 final class CommandBoundaryTests: XCTestCase {
+    func testCountUpStartsFromHoursMinutesAndSecondsAndCrosses24Hours() async throws {
+        let clock = CountdownTestClock()
+        try await withControllerAndDirectory(.countup, now: { clock.now() }, isPro: false) { controller, directory in
+            controller.minutes = 90
+            XCTAssertEqual(controller.durationHours, 1)
+            XCTAssertEqual(controller.durationMinuteComponent, 30)
+
+            controller.durationHours = 23
+            XCTAssertEqual(controller.durationMinuteComponent, 30)
+            controller.durationMinuteComponent = 59
+            controller.seconds = 59
+            XCTAssertEqual(controller.minutes, 1_439)
+            XCTAssertEqual(controller.outputPreview, "23:59:59")
+            controller.persist(restartTimer: false)
+
+            let file = directory.appendingPathComponent(controller.fileName)
+            controller.start()
+            try await self.waitForCondition("Count-up starts from the configured offset") {
+                (try? String(contentsOf: file)) == "23:59:59"
+            }
+            clock.advance(seconds: 1)
+            try await self.waitForCondition("The default template does not wrap at 24 hours") {
+                (try? String(contentsOf: file)) == "24:00:00"
+            }
+            await controller.stop(clearOutput: true)
+            XCTAssertEqual(controller.savedProgressSeconds, 24 * 60 * 60)
+
+            controller.continueFromSavedTime()
+            try await self.waitForCondition("Continue resumes from the saved 24-hour value") {
+                (try? String(contentsOf: file)) == "24:00:00"
+            }
+            clock.advance(seconds: 5 * 60)
+            try await self.waitForCondition("Continued count-up advances from its saved value") {
+                (try? String(contentsOf: file)) == "24:05:00"
+            }
+            await controller.stop(clearOutput: true)
+
+            controller.outputStyle = TimerEngine.totalHoursStyle
+            controller.durationHours = 25
+            controller.durationMinuteComponent = 1
+            controller.seconds = 2
+            controller.output = "This custom template should not be used"
+            XCTAssertEqual(controller.effectiveOutputStyle, TimerEngine.totalHoursStyle)
+            XCTAssertEqual(controller.outputPreview, "25:01:02")
+            controller.start()
+            try await self.waitForCondition("The total-hours preset works without Pro") {
+                (try? String(contentsOf: file)) == "25:01:02"
+            }
+        }
+    }
+
+    func testCountdownPreviewUpdatesWhenHoursAndTemplateChange() async throws {
+        try await withControllerAndDirectory(.countdown) { controller, _ in
+            controller.durationHours = 25
+            controller.durationMinuteComponent = 1
+            controller.seconds = 2
+            XCTAssertEqual(controller.outputPreview, "Starting in 25:01:02")
+
+            controller.output = "{0:d:hh:mm:ss}"
+            XCTAssertEqual(controller.outputPreview, "1:01:01:02")
+
+            controller.durationHours = 1
+            XCTAssertEqual(controller.outputPreview, "0:01:01:02")
+        }
+    }
+
+    func testCountUpCanSubtractTimeEarnedAfterStarting() async throws {
+        let clock = CountdownTestClock()
+        try await withControllerAndDirectory(.countup, now: { clock.now() }, isPro: false) { controller, directory in
+            let file = directory.appendingPathComponent(controller.fileName)
+            controller.start(overrideMinutes: 0)
+            clock.advance(seconds: 20 * 60)
+            controller.adjustBy(minutes: -15)
+            try await self.waitForCondition("Subtract reduces elapsed time earned since starting") {
+                (try? String(contentsOf: file)) == "00:05:00"
+            }
+            await controller.stop(clearOutput: true)
+            XCTAssertEqual(controller.savedProgressSeconds, 5 * 60)
+        }
+    }
+
+    func testCountdownContinuesSavedRemainingTimeAndClearsItAtZero() async throws {
+        let clock = CountdownTestClock()
+        try await withControllerAndDirectory(.countdown, now: { clock.now() }) { controller, directory in
+            controller.minutes = 2
+            controller.seconds = 13
+            let file = directory.appendingPathComponent(controller.fileName)
+            XCTAssertFalse(controller.canContinueFromSavedTime)
+            controller.start()
+            clock.advance(seconds: 40)
+            controller.adjustBy(minutes: -1)
+            controller.pauseResume()
+            clock.advance(seconds: 3_600)
+            await controller.stop(clearOutput: true)
+            XCTAssertTrue(controller.canContinueFromSavedTime)
+            XCTAssertEqual(controller.savedProgressSeconds, 33)
+
+            controller.continueFromSavedTime()
+            try await self.waitForCondition("Continue starts from the saved remaining time") {
+                (try? String(contentsOf: file)) == "Starting in 00:00:33"
+            }
+            clock.advance(seconds: 33)
+            try await self.waitForCondition("Countdown reaches zero") { !controller.isRunning }
+            XCTAssertFalse(controller.canContinueFromSavedTime)
+            XCTAssertEqual(controller.savedProgressSeconds, 0)
+
+            controller.start()
+            try await self.waitForCondition("Start still uses the configured duration") {
+                (try? String(contentsOf: file)) == "Starting in 00:02:13"
+            }
+        }
+    }
+
     func testCountdownFilePreservesLongPauseResumesAndResetsSavedDuration() async throws {
         let clock = CountdownTestClock()
         try await withControllerAndDirectory(.countdown, now: { clock.now() }) { controller, directory in
@@ -624,6 +737,7 @@ final class CommandBoundaryTests: XCTestCase {
     private func withControllerAndDirectory(
         _ kind: TimerKind,
         now: @escaping @Sendable () -> Date = { Date() },
+        isPro: Bool = true,
         _ body: (TimerController, URL) async throws -> Void
     ) async throws {
         let suiteName = "CommandBoundaryTests.\(UUID().uuidString)"
@@ -640,7 +754,7 @@ final class CommandBoundaryTests: XCTestCase {
             settingsStore: store,
             fileAccess: BookmarkFileAccess(settingsStore: store),
             now: now,
-            canUseProFeatures: { true }
+            canUseProFeatures: { isPro }
         )
         await controller.stop(clearOutput: true)
         do {

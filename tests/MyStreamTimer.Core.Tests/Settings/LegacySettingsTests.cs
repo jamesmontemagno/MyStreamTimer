@@ -39,12 +39,12 @@ public class LegacySettingsTests
 
         var cd = new TimerSettings(store, TimerKind.Countdown);
         Assert.Equal(5, cd.Minutes);
-        Assert.Equal(@"Starting in {0:hh\:mm\:ss}", cd.Output);
+        Assert.Equal("Starting in {0:total-hours}", cd.Output);
         Assert.Equal("Let's do this!", cd.Finish);
         Assert.Equal("countdown.txt", cd.FileName);
 
         var up = new TimerSettings(store, TimerKind.Countup);
-        Assert.Equal(@"{0:hh\:mm\:ss}", up.Output);
+        Assert.Equal("{0:total-hours}", up.Output);
         Assert.Equal("countup.txt", up.FileName);
         Assert.Equal(0, up.Minutes);
 
@@ -52,7 +52,7 @@ public class LegacySettingsTests
     }
 
     [Fact]
-    public void Defaults_match_legacy_when_keys_missing()
+    public void Missing_keys_use_current_defaults()
     {
         var store = new InMemorySettingsStore();
         var global = new GlobalSettings(store, @"C:\default\MyStreamTimer");
@@ -66,7 +66,9 @@ public class LegacySettingsTests
             var s = new TimerSettings(store, kind);
             Assert.Equal(kind.IsCountdown() ? 5 : 0, s.Minutes);
             Assert.Equal(0, s.Seconds);
-            Assert.Equal(kind.IsCountUp() ? @"{0:hh\:mm\:ss}" : @"Starting in {0:hh\:mm\:ss}", s.Output);
+            Assert.Equal(kind.IsCountUp() ? "{0:total-hours}"
+                : kind.IsCountdown() ? "Starting in {0:total-hours}"
+                : @"Starting in {0:hh\:mm\:ss}", s.Output);
             Assert.Equal("Let's do this!", s.Finish);
             Assert.Equal($"{kind.Id()}.txt", s.FileName);
             Assert.True(s.UseMinutes);
@@ -74,6 +76,46 @@ public class LegacySettingsTests
             Assert.False(s.MakeSound);
             Assert.Equal(0, s.OutputStyle);
         }
+    }
+
+    [Fact]
+    public void Migrates_only_exact_legacy_builtin_output_templates()
+    {
+        var store = new InMemorySettingsStore();
+        store.Set("key_output_countup", @"{0:hh\:mm\:ss}");
+        store.Set("key_output_countdown", @"Starting in {0:hh\:mm\:ss}");
+        store.Set("key_output_countup2", @"Elapsed {0:hh\:mm\:ss}");
+
+        Assert.Equal("{0:total-hours}", new TimerSettings(store, TimerKind.Countup).Output);
+        Assert.Equal("Starting in {0:total-hours}", new TimerSettings(store, TimerKind.Countdown).Output);
+        Assert.Equal(@"Elapsed {0:hh\:mm\:ss}", new TimerSettings(store, TimerKind.Countup2).Output);
+    }
+
+    [Fact]
+    public void Preserves_wrapping_template_chosen_after_migration()
+    {
+        var store = new InMemorySettingsStore();
+        store.Set("key_output_countup", @"{0:hh\:mm\:ss}");
+        new TimerSettings(store, TimerKind.Countup).Output = @"{0:hh\:mm\:ss}";
+        var fresh = new TimerSettings(store, TimerKind.Countdown);
+        fresh.Output = @"Starting in {0:hh\:mm\:ss}";
+
+        Assert.Equal(@"{0:hh\:mm\:ss}", new TimerSettings(store, TimerKind.Countup).Output);
+        Assert.Equal(@"Starting in {0:hh\:mm\:ss}", new TimerSettings(store, TimerKind.Countdown).Output);
+    }
+
+    [Fact]
+    public void Persists_nonnegative_countup_elapsed_seconds()
+    {
+        var store = new InMemorySettingsStore();
+        var settings = new TimerSettings(store, TimerKind.Countup);
+
+        store.Set("LastCountUpElapsedSeconds_countup", 83_520L);
+        Assert.Equal(83_520, settings.SavedProgressSeconds);
+
+        settings.SavedProgressSeconds = -1;
+        Assert.Equal(0, settings.SavedProgressSeconds);
+        Assert.Equal(0, store.GetLong("LastCountUpElapsedSeconds_countup", -1));
     }
 
     [Fact]

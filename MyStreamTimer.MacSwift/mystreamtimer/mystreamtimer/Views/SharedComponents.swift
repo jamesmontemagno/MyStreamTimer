@@ -237,6 +237,6 @@ extension TimerController {
     var previewDisplayText: String {
         if !currentText.isEmpty { return currentText }
         if kind == .time { return showAMPM ? "9:41 AM" : "9:41" }
-        return "Not running"
+        return outputPreview
     }
 }

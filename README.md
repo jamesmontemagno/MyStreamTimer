@@ -27,6 +27,16 @@ My Stream Timer for Windows was rewritten from the ground up in **WinUI 3 / Wind
 * New automation host: `mystreamtimer://time/?start` and `?stop` for the clock timer
 * Keeps your PC awake while a timer is running — no more "do not minimize" warning
 
+On Windows, set a countdown's starting value under **Time › Duration**, or a count-up's offset under **Start at**. Both accept hours, minutes, and seconds, up to 999 hours. Stop the timer before editing its starting value.
+
+On macOS, use **Duration** for countdowns or **Start at** for count-ups to enter hours, minutes, and seconds. The countdown's **Clock Time** mode still lets you pick a finish time.
+
+On both platforms, the built-in templates show total hours, so `23:59:59` advances to `24:00:00`. Saved custom templates are unchanged. Choose **Total Hours:Minutes:Seconds** under **Format** for just the time, or use `{0:total-hours}` in a custom template to keep text around it, such as `Starting in {0:total-hours}`. To show days separately, use `{0:d:hh:mm:ss}`.
+
+Countdowns save their remaining time, and count-ups save their elapsed time. After stopping or reopening the app, use **Continue from …** to pick up where you left off without counting time spent away. **Start** still uses the configured duration, finish time, or count-up offset. A countdown that reaches zero no longer offers **Continue from …**. The **+1 min** and **−1 min** controls also offer larger quick adjustments and a custom number of minutes.
+
+Under **Format**, choose **Custom → Use a template** to start with an example. On Windows, the info button next to **Use a template** explains how to write your own format. **Output preview** shows how your configured start value will look without running the timer.
+
 ## Integrating into OBS/SLOBS
 
 Open My Stream Timer and tap the copy icon to copy the location on disk where My Stream Timer saves output files.

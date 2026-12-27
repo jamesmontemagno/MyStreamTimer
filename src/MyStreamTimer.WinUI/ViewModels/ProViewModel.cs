@@ -95,7 +95,7 @@ public sealed partial class ProViewModel : ObservableObject
 
     public ObservableCollection<PlanCardViewModel> Plans { get; }
 
-    public IReadOnlyList<string> Features { get; } =
+    public IReadOnlyList<string> Features { get; } = (string[])
     [
         "Countdown 4 — a fourth independent countdown",
         "Count Up 2 — a second count-up timer",

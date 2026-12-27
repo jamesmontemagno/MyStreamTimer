@@ -44,6 +44,23 @@ public class GlobalSettingsRoundTripTests
         Assert.Equal(@"C:\d", g.DefaultDirectoryPath);
     }
 
+    [Theory]
+    [InlineData(4, false, false)] // too early; stays eligible
+    [InlineData(5, true, true)]
+    [InlineData(10, true, true)]
+    [InlineData(11, false, true)] // already asked at launch 10 by earlier versions
+    public void Review_request_is_claimed_once_from_launch_five(int timesUsed, bool expectedRequest, bool expectedFlag)
+    {
+        var g = new GlobalSettings(new InMemorySettingsStore(), "x") { TimesUsed = timesUsed };
+
+        Assert.Equal(expectedRequest, g.TryClaimReviewRequest());
+        Assert.Equal(expectedFlag, g.HasRequestedReview);
+
+        g.TimesUsed++;
+        if (expectedFlag)
+            Assert.False(g.TryClaimReviewRequest());
+    }
+
     [Fact]
     public void Timer_settings_3_0_properties_round_trip()
     {

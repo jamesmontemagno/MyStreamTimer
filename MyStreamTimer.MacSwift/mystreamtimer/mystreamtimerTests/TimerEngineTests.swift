@@ -4,6 +4,19 @@ import XCTest
 
 @MainActor
 final class TimerEngineTests: XCTestCase {
+    func testTotalHoursTemplateAndDayBasedFormats() {
+        XCTAssertEqual(
+            TimerEngine.renderCustomOutput(TimerKind.countdown.defaultOutput, interval: 86_400),
+            "Starting in 24:00:00"
+        )
+        XCTAssertEqual(
+            TimerEngine.renderCustomOutput("Timer: {0:total-hours} ({0:d:hh:mm:ss})", interval: 90_061),
+            "Timer: 25:01:01 (1:01:01:01)"
+        )
+        XCTAssertEqual(TimerEngine.renderCustomOutput("{0:hh:mm:ss}", interval: 86_400), "00:00:00")
+        XCTAssertEqual(TimerEngine.renderCustomOutput("{0:total-hours}", interval: 360_000), "100:00:00")
+    }
+
     func testCountdownWritesFinishTextAtCompletion() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

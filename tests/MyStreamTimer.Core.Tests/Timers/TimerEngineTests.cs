@@ -465,6 +465,94 @@ public class TimerEngineTests
     }
 
     [Fact]
+    public async Task CountUp_saves_elapsed_time_and_continues_after_stop_and_dispose()
+    {
+        var store = new InMemorySettingsStore();
+        var global = new GlobalSettings(store, @"C:\out") { IsGold = true };
+        var settings = new TimerSettings(store, TimerKind.Countup) { Minutes = 23 * 60 + 12 };
+        var clock = new FakeClock();
+        var files = new FakeFiles();
+        var engine = new TimerEngine(settings, global, new ProEntitlement(global), files, new FakePlatform(), clock);
+
+        engine.StartStop();
+        await WaitFor(() => files.Last == "23:12:00");
+        clock.Advance(TimeSpan.FromMinutes(48));
+        await WaitFor(() => files.Last == "24:00:00");
+        engine.StartStop();
+        Assert.Equal(24 * 60 * 60, settings.SavedProgressSeconds);
+
+        Assert.True(engine.ContinueFromSavedTime().Applied);
+        await WaitFor(() => files.Last == "24:00:00");
+        engine.AddMinutes(5);
+        await WaitFor(() => files.Last == "24:05:00");
+        clock.Advance(TimeSpan.FromSeconds(7));
+        await engine.DisposeAsync();
+        Assert.Equal(24 * 60 * 60 + 5 * 60 + 7, settings.SavedProgressSeconds);
+    }
+
+    [Fact]
+    public async Task Countdown_continues_saved_remaining_time_after_reopening_and_clears_it_at_zero()
+    {
+        var store = new InMemorySettingsStore();
+        var global = new GlobalSettings(store, @"C:\out");
+        var settings = new TimerSettings(store, TimerKind.Countdown) { Minutes = 2, Seconds = 13 };
+        var clock = new FakeClock();
+        var files = new FakeFiles();
+        var platform = new FakePlatform();
+        var pro = new ProEntitlement(global);
+        await using (var engine = new TimerEngine(settings, global, pro, files, platform, clock))
+        {
+            Assert.Equal(CommandStatus.Ignored, engine.ContinueFromSavedTime().Status);
+            engine.StartStop();
+            clock.Advance(TimeSpan.FromSeconds(40));
+            Assert.True(engine.AddMinutes(-1).Applied);
+            Assert.True(engine.PauseResume().Applied);
+            clock.Advance(TimeSpan.FromHours(1));
+            Assert.True(engine.Stop().Applied);
+            Assert.Equal(33, settings.SavedProgressSeconds);
+        }
+
+        var reopened = new TimerSettings(store, TimerKind.Countdown);
+        await using var next = new TimerEngine(reopened, global, pro, files, platform, clock);
+        Assert.True(next.ContinueFromSavedTime().Applied);
+        await WaitFor(() => files.Last == "Starting in 00:00:33");
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        next.Completed += (_, _) => completed.TrySetResult();
+        clock.Advance(TimeSpan.FromSeconds(33));
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(CommandStatus.Ignored, next.ContinueFromSavedTime().Status);
+        Assert.Equal(0, reopened.SavedProgressSeconds);
+
+        next.StartStop();
+        await WaitFor(() => files.Last == "Starting in 00:02:13");
+    }
+
+    [Fact]
+    public async Task Clock_time_countdown_saves_on_shutdown_and_continue_does_not_change_the_finish_time()
+    {
+        var (engine, clock, files, _, settings) = Create(TimerKind.Countdown2, s =>
+        {
+            s.UseMinutes = false;
+            s.FinishAtTime = new TimeSpan(12, 5, 0);
+        });
+        await using var original = engine;
+        engine.StartStop();
+        clock.Advance(TimeSpan.FromMinutes(2));
+        await engine.DisposeAsync();
+        Assert.Equal(180, settings.SavedProgressSeconds);
+
+        var global = new GlobalSettings(new InMemorySettingsStore(), @"C:\out") { IsGold = true };
+        await using var reopened = new TimerEngine(settings, global, new ProEntitlement(global), files, new FakePlatform(), clock);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True(reopened.ContinueFromSavedTime().Applied);
+        await WaitFor(() => files.Last == "Starting in 00:03:00");
+        Assert.True(reopened.Stop().Applied);
+
+        reopened.StartStop();
+        await WaitFor(() => files.Last == "Starting in 00:02:00");
+    }
+
+    [Fact]
     public async Task Url_Start_while_running_restarts_with_new_duration()
     {
         var (e, clock, files, _, _) = Create(TimerKind.Countdown, s => { s.Minutes = 10; });
@@ -518,6 +606,19 @@ public class TimerEngineTests
     }
 
     [Fact]
+    public async Task Count_up_starts_from_saved_minutes_and_seconds()
+    {
+        var (engine, clock, files, _, _) = Create(TimerKind.Countup,
+            settings => { settings.Minutes = 1439; settings.Seconds = 59; settings.UseMinutes = false; });
+        await using var timer = engine;
+
+        timer.StartStop();
+        await WaitFor(() => files.Last == "23:59:59");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await WaitFor(() => files.Last == "24:00:00");
+    }
+
+    [Fact]
     public async Task Styles_are_gated_by_pro()
     {
         var store = new InMemorySettingsStore();
@@ -531,6 +632,16 @@ public class TimerEngineTests
         await WaitFor(() => files.Last == "Starting in 00:00:30");
         e.StartStop();
 
+        settings.OutputStyle = OutputFormatter.TotalHoursStyleIndex;
+        settings.Minutes = 1500;
+        settings.Seconds = 1;
+        e.StartStop();
+        await WaitFor(() => files.Last == "25:00:01");
+        e.StartStop();
+
+        settings.OutputStyle = 2;
+        settings.Minutes = 0;
+        settings.Seconds = 30;
         global.IsGold = true;
         Assert.Equal(2, e.EffectiveOutputStyle);
         e.StartStop();

@@ -73,8 +73,12 @@ public static class TimerKindExtensions
 
     public static int DefaultMinutes(this TimerKind kind) => kind.IsCountdown() ? 5 : 0;
 
-    public static string DefaultOutput(this TimerKind kind) =>
-        kind.IsCountUp() ? @"{0:hh\:mm\:ss}" : @"Starting in {0:hh\:mm\:ss}";
+    public static string DefaultOutput(this TimerKind kind) => kind switch
+    {
+        TimerKind.Time => @"Starting in {0:hh\:mm\:ss}",
+        TimerKind.Countup or TimerKind.Countup2 => OutputFormatter.TotalHoursTemplate,
+        _ => "Starting in " + OutputFormatter.TotalHoursTemplate,
+    };
 
     public const string DefaultFinishText = "Let's do this!";
 
@@ -95,7 +99,7 @@ public static class TimerKindExtensions
 
     public static IReadOnlyList<string> OutputStyleOptions(this TimerKind kind) => kind.IsTime()
         ? ["Hour:Minute (9:10)", "Hour:Minute:Second (9:10:05)", "Hour:Minute (24-hour) (19:10)", "Hour:Minute:Second (24-hour) (19:10:05)"]
-        : ["Custom", "Auto", "Total Seconds (120)", "Total Minutes:Seconds (90:00)"];
+        : ["Custom", "Auto", "Total Seconds (120)", "Total Minutes:Seconds (90:00)", "Total Hours:Minutes:Seconds (25:00:00)"];
 
     /// <summary>Maps a <c>mystreamtimer://</c> URL host to a timer. Returns null for unknown hosts.</summary>
     public static TimerKind? FromHost(string? host) => host?.ToLowerInvariant() switch

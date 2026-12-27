@@ -31,6 +31,24 @@ public sealed class GlobalSettings
         set => store.Set(nameof(TimesUsed), value);
     }
 
+    public const int ReviewRequestLaunch = 5;
+    const int LegacyReviewRequestLaunch = 10;
+
+    public bool HasRequestedReview { get => store.GetBool(nameof(HasRequestedReview), false); set => store.Set(nameof(HasRequestedReview), value); }
+
+    /// <summary>
+    /// Returns true once, on the first launch at or after <see cref="ReviewRequestLaunch"/>. Users past launch 10
+    /// were already asked by earlier versions, so they are marked as asked without another prompt.
+    /// </summary>
+    public bool TryClaimReviewRequest()
+    {
+        if (HasRequestedReview || TimesUsed < ReviewRequestLaunch)
+            return false;
+
+        HasRequestedReview = true;
+        return TimesUsed <= LegacyReviewRequestLaunch;
+    }
+
     public bool IsBronze { get => store.GetBool(nameof(IsBronze), false); set => store.Set(nameof(IsBronze), value); }
     public bool IsSilver { get => store.GetBool(nameof(IsSilver), false); set => store.Set(nameof(IsSilver), value); }
     public bool IsGold { get => store.GetBool(nameof(IsGold), false); set => store.Set(nameof(IsGold), value); }

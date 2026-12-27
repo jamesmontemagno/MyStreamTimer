@@ -122,7 +122,7 @@ public partial class App : Application
         AppDiagnostics.RecordEnvironment();
 
         settings.TimesUsed++;
-        if (settings.TimesUsed == 10)
+        if (settings.TryClaimReviewRequest())
         {
             _ = store.RequestRatingAsync();
         }

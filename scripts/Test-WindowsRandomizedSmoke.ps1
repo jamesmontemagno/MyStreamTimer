@@ -169,9 +169,11 @@ try {
                 Navigate $page
                 $element = Find-Element 'MinutesBox'
                 if ($element -and $element.isEnabled) {
-                    $minutes = @(0, 1, 5, 999, 1000)[$random.Next(5)]
+                    $hours = @(0, 0, 1, 16, 999)[$random.Next(5)]
+                    $minutes = @(0, 1, 5, 59)[$random.Next(4)]
                     $seconds = $random.Next(60)
-                    $detail = "$page / duration=$minutes m $seconds s"
+                    $detail = "$page / duration=$hours h $minutes m $seconds s"
+                    Invoke-Ui -Arguments @('set-value', 'HoursBox', "$hours", '-w', "$hwnd") | Out-Null
                     Invoke-Ui -Arguments @('set-value', 'MinutesBox', "$minutes", '-w', "$hwnd") | Out-Null
                     Invoke-Ui -Arguments @('set-value', 'SecondsBox', "$seconds", '-w', "$hwnd") | Out-Null
                 } else {

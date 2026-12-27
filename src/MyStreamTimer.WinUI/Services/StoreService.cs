@@ -94,7 +94,7 @@ public sealed class StoreService
 
         try
         {
-            var result = await context.GetAssociatedStoreProductsAsync(["Durable"]); // subscription add-ons are reported as Durable (detected via SubscriptionInfo)
+            var result = await context.GetAssociatedStoreProductsAsync((string[])["Durable"]); // subscription add-ons are reported as Durable (detected via SubscriptionInfo)
             if (result.ExtendedError is not null)
             {
                 AppDiagnostics.Record("store-products-failed", "The Store product lookup failed.", result.ExtendedError);

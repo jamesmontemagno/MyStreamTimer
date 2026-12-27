@@ -79,6 +79,25 @@ public class ShutdownRegressionTests
         Assert.Empty(engine.CountdownOutput);
     }
 
+    [Fact]
+    public async Task Count_up_clear_retry_preserves_saved_progress()
+    {
+        var files = new FakeFiles();
+        var clock = new FakeClock();
+        await using var engine = Create(TimerKind.Countup, files, new FakePlatform(), clock);
+        engine.StartStop();
+        clock.Advance(TimeSpan.FromMinutes(6));
+        Assert.True(engine.PauseResume().Applied);
+
+        files.FailPrepare = true;
+        Assert.Equal(CommandStatus.Rejected, engine.Stop().Status);
+        files.FailPrepare = false;
+        Assert.True(engine.Stop().Applied);
+
+        Assert.Equal(8 * 60, engine.Settings.SavedProgressSeconds);
+        Assert.True(engine.ContinueFromSavedTime().Applied);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

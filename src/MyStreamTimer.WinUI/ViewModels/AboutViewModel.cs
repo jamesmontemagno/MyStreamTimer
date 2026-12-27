@@ -28,7 +28,7 @@ public sealed partial class AboutViewModel : ObservableObject
         _launcher = launcher;
         _clipboard = clipboard;
 
-        Links =
+        Links = (LinkItem[])
         [
             new("Source on GitHub", "\uE943", RepositoryUrl, OpenUrlCommand),
             new("Privacy policy", "\uE72E", ProViewModel.PrivacyUrl, OpenUrlCommand),

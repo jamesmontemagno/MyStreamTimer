@@ -237,6 +237,14 @@
                                 Style="{StaticResource TimerPrimaryActionButtonStyle}"
                                 ToolTipService.ToolTip="Start or stop the timer (Space)" />
                             <Button
+                                x:Name="ContinueFromSavedTimeButton"
+                                AutomationProperties.AutomationId="ContinueFromSavedTimeButton"
+                                AutomationProperties.Name="{x:Bind ViewModel.ContinueFromSavedTimeLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.ContinueFromSavedTimeCommand, Mode=OneWay}"
+                                Content="{x:Bind ViewModel.ContinueFromSavedTimeLabel, Mode=OneWay}"
+                                Style="{StaticResource TimerActionButtonStyle}"
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.HasSavedTime), Mode=OneWay}" />
+                            <Button
                                 x:Name="PauseResumeButton"
                                 AutomationProperties.AutomationId="PauseResumeButton"
                                 AutomationProperties.Name="{x:Bind ViewModel.PauseResumeLabel, Mode=OneWay}"
@@ -245,22 +253,75 @@
                                 Style="{StaticResource TimerActionButtonStyle}"
                                 ToolTipService.ToolTip="Pause or resume the timer (P)"
                                 Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.SupportsPauseResume), Mode=OneWay}" />
-                            <Button
+                            <SplitButton
                                 x:Name="SubtractMinuteButton"
+                                MinWidth="96"
+                                MinHeight="36"
                                 AutomationProperties.AutomationId="SubtractMinuteButton"
-                                AutomationProperties.Name="Subtract one minute"
-                                Command="{x:Bind ViewModel.SubtractMinuteCommand, Mode=OneWay}"
                                 Content="−1 min"
-                                Style="{StaticResource TimerActionButtonStyle}"
-                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}" />
-                            <Button
+                                IsEnabled="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
+                                Click="OnSubtractOneMinuteClick"
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}">
+                                <SplitButton.Flyout>
+                                    <Flyout Placement="Bottom">
+                                        <StackPanel MinWidth="220" Spacing="8">
+                                            <TextBlock FontWeight="SemiBold" Text="Subtract minutes" />
+                                            <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                                                <Button Content="−5" Tag="-5" Click="OnQuickAdjustmentClick" />
+                                                <Button Content="−15" Tag="-15" Click="OnQuickAdjustmentClick" />
+                                                <Button Content="−60" Tag="-60" Click="OnQuickAdjustmentClick" />
+                                            </controls:WrapPanel>
+                                            <NumberBox
+                                                x:Name="SubtractCustomMinutesBox"
+                                                Header="Custom minutes"
+                                                LargeChange="15"
+                                                Maximum="100000"
+                                                Minimum="1"
+                                                SmallChange="1"
+                                                Value="5" />
+                                            <Button Content="Subtract minutes" Click="OnSubtractCustomMinutesClick" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </SplitButton.Flyout>
+                            </SplitButton>
+                            <SplitButton
                                 x:Name="AddMinuteButton"
+                                MinWidth="96"
+                                MinHeight="36"
                                 AutomationProperties.AutomationId="AddMinuteButton"
-                                AutomationProperties.Name="Add one minute"
-                                Command="{x:Bind ViewModel.AddMinuteCommand, Mode=OneWay}"
                                 Content="+1 min"
-                                Style="{StaticResource TimerActionButtonStyle}"
-                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}" />
+                                IsEnabled="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
+                                Click="OnAddOneMinuteClick"
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}">
+                                <SplitButton.Flyout>
+                                    <Flyout Placement="Bottom">
+                                        <StackPanel MinWidth="220" Spacing="8">
+                                            <TextBlock FontWeight="SemiBold" Text="Add minutes" />
+                                            <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                                                <Button Content="+5" Tag="5" Click="OnQuickAdjustmentClick" />
+                                                <Button Content="+15" Tag="15" Click="OnQuickAdjustmentClick" />
+                                                <Button Content="+60" Tag="60" Click="OnQuickAdjustmentClick" />
+                                            </controls:WrapPanel>
+                                            <NumberBox
+                                                x:Name="AddCustomMinutesBox"
+                                                Header="Custom minutes"
+                                                LargeChange="15"
+                                                Maximum="100000"
+                                                Minimum="1"
+                                                SmallChange="1"
+                                                Value="5" />
+                                            <Button Content="Add minutes" Click="OnAddCustomMinutesClick" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </SplitButton.Flyout>
+                            </SplitButton>
+                            <InfoBar
+                                AutomationProperties.AutomationId="AdjustmentErrorBar"
+                                IsClosable="False"
+                                IsOpen="{x:Bind ViewModel.HasAdjustmentError, Mode=OneWay}"
+                                Message="{x:Bind ViewModel.AdjustmentErrorMessage, Mode=OneWay}"
+                                Severity="Error"
+                                Title="Couldn't adjust the timer" />
                             <Button
                                 x:Name="ResetButton"
                                 AutomationProperties.AutomationId="ResetButton"
@@ -273,12 +334,12 @@
                     </StackPanel>
                 </Border>
 
-                <!-- ================= Time (countdowns only) ================= -->
-                <StackPanel Spacing="8" Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsCountdown), Mode=OneWay}">
+                <!-- ================= Time ================= -->
+                <StackPanel Spacing="8" Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}">
                     <TextBlock
                         AutomationProperties.HeadingLevel="Level2"
                         Style="{StaticResource SectionHeaderTextStyle}"
-                        Text="Time" />
+                        Text="{x:Bind ViewModel.TimeSectionHeader, Mode=OneWay}" />
                     <Border Style="{StaticResource CardStyle}">
                         <StackPanel Spacing="16">
                             <SelectorBar
@@ -286,7 +347,8 @@
                                 AutomationProperties.AutomationId="TimeModeSelector"
                                 AutomationProperties.Name="Countdown mode"
                                 IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
-                                SelectionChanged="OnTimeModeSelectionChanged">
+                                SelectionChanged="OnTimeModeSelectionChanged"
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsCountdown), Mode=OneWay}">
                                 <SelectorBarItem
                                     x:Name="DurationItem"
                                     AutomationProperties.AutomationId="DurationModeItem"
@@ -301,10 +363,24 @@
                                     Text="Clock time" />
                             </SelectorBar>
 
-                            <StackPanel
-                                Orientation="Horizontal"
-                                Spacing="12"
-                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.UseMinutes), Mode=OneWay}">
+                            <controls:WrapPanel
+                                HorizontalSpacing="12"
+                                VerticalSpacing="8"
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.ShowDurationInputs), Mode=OneWay}">
+                                <NumberBox
+                                    x:Name="HoursBox"
+                                    MinWidth="180"
+                                    AutomationProperties.AutomationId="HoursBox"
+                                    AutomationProperties.Name="Hours"
+                                    Header="Hours"
+                                    IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
+                                    LargeChange="10"
+                                    Maximum="999"
+                                    Minimum="0"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    ValidationMode="InvalidInputOverwritten"
+                                    Value="{x:Bind ViewModel.Hours, Mode=TwoWay}" />
                                 <NumberBox
                                     x:Name="MinutesBox"
                                     MinWidth="180"
@@ -313,7 +389,7 @@
                                     Header="Minutes"
                                     IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
                                     LargeChange="5"
-                                    Maximum="1000"
+                                    Maximum="59"
                                     Minimum="0"
                                     SmallChange="1"
                                     SpinButtonPlacementMode="Inline"
@@ -333,7 +409,7 @@
                                     SpinButtonPlacementMode="Inline"
                                     ValidationMode="InvalidInputOverwritten"
                                     Value="{x:Bind ViewModel.Seconds, Mode=TwoWay}" />
-                            </StackPanel>
+                            </controls:WrapPanel>
 
                             <TimePicker
                                 x:Name="FinishAtPicker"
@@ -373,16 +449,74 @@
                             <controls:SettingsCard
                                 AutomationProperties.AutomationId="CustomOutputCard"
                                 ContentAlignment="Vertical"
-                                Description="Use a .NET TimeSpan template — {0:hh\:mm\:ss} is the remaining time."
+                                Description="Choose a template, then edit it to add your own text. The part in braces becomes the timer value."
                                 Header="Custom output"
+                                HorizontalContentAlignment="Stretch"
                                 Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsCustomFormat), Mode=OneWay}">
                                 <StackPanel Spacing="8">
+                                    <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                                        <DropDownButton Content="Use a template">
+                                            <DropDownButton.Flyout>
+                                                <MenuFlyout>
+                                                    <MenuFlyoutItem Text="Total hours (25:01:02)" Click="OnUseTotalHoursTemplate" />
+                                                    <MenuFlyoutItem Text="Days + time (1:01:01:02)" Click="OnUseDaysTemplate" />
+                                                    <MenuFlyoutItem
+                                                        Text="Countdown text (Starting in 25:01:02)"
+                                                        Click="OnUseCountdownTemplate"
+                                                        Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsCountdown), Mode=OneWay}" />
+                                                </MenuFlyout>
+                                            </DropDownButton.Flyout>
+                                        </DropDownButton>
+                                        <Button
+                                            AutomationProperties.AutomationId="CustomOutputHelpButton"
+                                            AutomationProperties.Name="Custom output formatting help"
+                                            ToolTipService.ToolTip="How to write a custom format">
+                                            <FontIcon FontSize="16" Glyph="&#xE946;" />
+                                            <Button.Flyout>
+                                                <Flyout Placement="Bottom">
+                                                    <ScrollViewer MaxWidth="360" MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                                                        <StackPanel Spacing="10">
+                                                            <TextBlock
+                                                                AutomationProperties.HeadingLevel="Level2"
+                                                                FontWeight="SemiBold"
+                                                                Text="Custom output formatting" />
+                                                            <TextBlock
+                                                                Text="In {0:format}, replace format with the parts of the time you want to show. Text outside the braces stays as written."
+                                                                TextWrapping="Wrap" />
+                                                            <TextBlock
+                                                                Text="d shows days. hh shows hours within the day (00–23). mm and ss show minutes and seconds (00–59). Use h instead of hh to drop the leading zero."
+                                                                TextWrapping="Wrap" />
+                                                            <TextBlock
+                                                                FontWeight="SemiBold"
+                                                                Text="At 25 hours, 1 minute, 2 seconds:"
+                                                                TextWrapping="Wrap" />
+                                                            <TextBlock TextWrapping="Wrap">
+                                                                <Run FontFamily="Cascadia Mono, Consolas, Segoe UI" Text="{}{0:d:hh:mm:ss}" />
+                                                                <Run Text=" shows 1:01:01:02." />
+                                                            </TextBlock>
+                                                            <TextBlock TextWrapping="Wrap">
+                                                                <Run FontFamily="Cascadia Mono, Consolas, Segoe UI" Text="{}{0:total-hours}" />
+                                                                <Run Text=" shows 25:01:02 without resetting hours at 24." />
+                                                            </TextBlock>
+                                                            <TextBlock TextWrapping="Wrap">
+                                                                <Run FontFamily="Cascadia Mono, Consolas, Segoe UI" Text="{}{0:mm:ss}" />
+                                                                <Run Text=" shows 01:02, leaving out hours and days." />
+                                                            </TextBlock>
+                                                            <TextBlock
+                                                                Text="Try Starting in {0:total-hours} to add your own wording, then check Output preview."
+                                                                TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                    </ScrollViewer>
+                                                </Flyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                    </controls:WrapPanel>
                                     <TextBox
                                         x:Name="OutputBox"
                                         AutomationProperties.AutomationId="OutputBox"
                                         AutomationProperties.Name="Custom output template"
                                         FontFamily="Cascadia Mono, Consolas, Segoe UI"
-                                        PlaceholderText="Starting in {0:hh\:mm\:ss}"
+                                        PlaceholderText="{x:Bind ViewModel.DefaultOutputTemplate, Mode=OneWay}"
                                         Text="{x:Bind ViewModel.Output, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                     <InfoBar
                                         AutomationProperties.AutomationId="OutputValidationBar"
@@ -392,6 +526,19 @@
                                         Severity="Error"
                                         Title="Invalid format" />
                                 </StackPanel>
+                            </controls:SettingsCard>
+
+                            <controls:SettingsCard
+                                ContentAlignment="Vertical"
+                                Description="Check the format with your current start value before running the timer."
+                                Header="Output preview"
+                                HorizontalContentAlignment="Stretch"
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}">
+                                <TextBlock
+                                    AutomationProperties.AutomationId="OutputPreviewText"
+                                    FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                    Text="{x:Bind ViewModel.PreviewText, Mode=OneWay}"
+                                    TextWrapping="Wrap" />
                             </controls:SettingsCard>
 
                             <controls:SettingsCard

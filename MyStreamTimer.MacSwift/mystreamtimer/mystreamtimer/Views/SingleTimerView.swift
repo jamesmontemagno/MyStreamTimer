@@ -6,6 +6,9 @@ struct SingleTimerView: View {
     @EnvironmentObject private var appModel: AppModel
     @ObservedObject var controller: TimerController
     @Environment(\.openWindow) private var openWindow
+    @State private var customAdjustmentMinutes = 5
+    @State private var showAddCustomAdjustment = false
+    @State private var showSubtractCustomAdjustment = false
 
     private var isLocked: Bool {
         controller.kind.requiresPro && !appModel.purchaseManager.isPro
@@ -117,80 +120,67 @@ struct SingleTimerView: View {
     // MARK: - Transport controls
 
     private var transportBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                Task {
-                    if controller.isRunning {
-                        await controller.stop(clearOutput: true)
-                    } else {
-                        controller.start()
-                    }
-                }
-            } label: {
-                Label(
-                    controller.isRunning ? "Stop" : "Start",
-                    systemImage: controller.isRunning ? "stop.fill" : "play.fill"
-                )
-                .frame(minWidth: 80)
-            }
-            .buttonStyle(
-                AppActionButtonStyle(
-                    prominent: true,
-                    tint: controller.isRunning ? .red : .accentColor
-                )
-            )
-
-            if controller.kind != .time {
-                Button {
-                    controller.pauseResume()
-                } label: {
-                    Label(
-                        controller.isPaused ? "Resume" : "Pause",
-                        systemImage: controller.isPaused ? "play.fill" : "pause.fill"
-                    )
-                }
-                .buttonStyle(AppActionButtonStyle())
-                .disabled(!controller.canPauseResume)
-
-                Spacer()
-
-                HStack(spacing: 8) {
-                    Button {
-                        controller.adjustBy(minutes: -1)
-                    } label: {
-                        Image(systemName: "minus")
-                            .frame(width: 18, height: 18)
-                    }
-                    .buttonStyle(AppActionButtonStyle())
-                    .frame(width: 44)
-                    .disabled(!controller.isRunning)
-                    .help("Subtract 1 minute")
-
-                    Text("1 min")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-
-                    Button {
-                        controller.addMinute()
-                    } label: {
-                        Image(systemName: "plus")
-                            .frame(width: 18, height: 18)
-                    }
-                    .buttonStyle(AppActionButtonStyle())
-                    .frame(width: 44)
-                    .disabled(!controller.isRunning)
-                    .help("Add 1 minute")
-                }
-
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
                 Button {
                     Task {
-                        await controller.reset()
+                        if controller.isRunning {
+                            await controller.stop(clearOutput: true)
+                        } else {
+                            controller.start()
+                        }
                     }
                 } label: {
-                    Label("Reset", systemImage: "arrow.counterclockwise")
+                    Label(
+                        controller.isRunning ? "Stop" : "Start",
+                        systemImage: controller.isRunning ? "stop.fill" : "play.fill"
+                    )
+                    .frame(minWidth: 80)
+                }
+                .buttonStyle(
+                    AppActionButtonStyle(
+                        prominent: true,
+                        tint: controller.isRunning ? .red : .accentColor
+                    )
+                )
+
+                if controller.kind != .time {
+                    Button {
+                        controller.pauseResume()
+                    } label: {
+                        Label(
+                            controller.isPaused ? "Resume" : "Pause",
+                            systemImage: controller.isPaused ? "play.fill" : "pause.fill"
+                        )
+                    }
+                    .buttonStyle(AppActionButtonStyle())
+                    .disabled(!controller.canPauseResume)
+
+                    Spacer()
+
+                    adjustmentMenu(isAdding: false)
+                    adjustmentMenu(isAdding: true)
+
+                    Button {
+                        Task {
+                            await controller.reset()
+                        }
+                    } label: {
+                        Label("Reset", systemImage: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(AppActionButtonStyle())
+                    .disabled(!controller.isRunning)
+                }
+            }
+
+            if controller.canContinueFromSavedTime {
+                Button {
+                    controller.continueFromSavedTime()
+                } label: {
+                    Label(controller.continueFromSavedTimeTitle, systemImage: "arrow.uturn.forward")
                 }
                 .buttonStyle(AppActionButtonStyle())
-                .disabled(!controller.isRunning)
+                .help(controller.kind.isCountdown ? "Continue with the saved time remaining." : "Continue from the last saved count-up time.")
             }
         }
         .padding(14)
@@ -202,6 +192,52 @@ struct SingleTimerView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(.quaternary, lineWidth: 1)
         )
+    }
+
+    private func adjustmentMenu(isAdding: Bool) -> some View {
+        Menu {
+            ForEach([1, 5, 15, 60], id: \.self) { minutes in
+                Button("\(isAdding ? "+" : "−")\(minutes) min") {
+                    controller.adjustBy(minutes: (isAdding ? 1 : -1) * Double(minutes))
+                }
+            }
+            Button("Custom amount…") {
+                if isAdding {
+                    showAddCustomAdjustment = true
+                } else {
+                    showSubtractCustomAdjustment = true
+                }
+            }
+        } label: {
+            Label("1 min", systemImage: isAdding ? "plus" : "minus")
+        }
+        .buttonStyle(AppActionButtonStyle())
+        .disabled(!controller.isRunning)
+        .help(isAdding ? "Add minutes" : "Subtract minutes")
+        .popover(
+            isPresented: isAdding ? $showAddCustomAdjustment : $showSubtractCustomAdjustment,
+            arrowEdge: .bottom
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(isAdding ? "Add custom time" : "Subtract custom time")
+                    .font(.headline)
+                TextField("Minutes", value: $customAdjustmentMinutes, format: .number)
+                    .frame(width: 100)
+                    .onChange(of: customAdjustmentMinutes) { _, value in
+                        customAdjustmentMinutes = min(100_000, max(1, value))
+                    }
+                Button(isAdding ? "Add minutes" : "Subtract minutes") {
+                    controller.adjustBy(
+                        minutes: (isAdding ? 1 : -1) * Double(customAdjustmentMinutes)
+                    )
+                    showAddCustomAdjustment = false
+                    showSubtractCustomAdjustment = false
+                }
+                .buttonStyle(AppActionButtonStyle(prominent: true))
+            }
+            .padding(16)
+            .frame(width: 240)
+        }
     }
 
     // MARK: - Pro locked
@@ -331,17 +367,29 @@ struct SingleTimerView: View {
     }
 
     private var durationFields: some View {
-        HStack(spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 192), spacing: 16)], alignment: .leading, spacing: 12) {
+            NumericTimeField(
+                title: "Hours",
+                value: Binding(
+                    get: { controller.durationHours },
+                    set: {
+                        controller.durationHours = $0
+                        controller.persist()
+                    }
+                ),
+                range: 0...TimerController.maximumDurationHours
+            )
+
             NumericTimeField(
                 title: "Minutes",
                 value: Binding(
-                        get: { controller.minutes },
+                        get: { controller.durationMinuteComponent },
                         set: {
-                            controller.minutes = $0
+                            controller.durationMinuteComponent = $0
                             controller.persist()
                         }
                     ),
-                range: 0...100_000
+                range: 0...59
             )
 
             NumericTimeField(
@@ -355,8 +403,6 @@ struct SingleTimerView: View {
                     ),
                 range: 0...59
             )
-
-            Spacer()
         }
     }
 
@@ -370,7 +416,7 @@ struct SingleTimerView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
                         ForEach(Array(controller.kind.outputStyleOptions.enumerated()), id: \.offset) { index, title in
-                            let isProFormatLocked = index > 0 && !appModel.purchaseManager.isPro
+                            let isProFormatLocked = TimerEngine.isProElapsedStyle(index) && !appModel.purchaseManager.isPro
                             OptionTile(
                                 title: title,
                                 isSelected: controller.effectiveOutputStyle == index,
@@ -391,25 +437,51 @@ struct SingleTimerView: View {
                     }
 
                     if controller.effectiveOutputStyle == 0 {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Template")
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Template")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Menu("Use a template") {
+                                    Button("Total hours (25:01:02)") {
+                                        useTemplate(TimerEngine.totalHoursTemplate)
+                                    }
+                                    Button("Days + time (1:01:01:02)") {
+                                        useTemplate("{0:d:hh:mm:ss}")
+                                    }
+                                    if controller.kind.isCountdown {
+                                        Button("Countdown text (Starting in 25:01:02)") {
+                                            useTemplate(controller.kind.defaultOutput)
+                                        }
+                                    }
+                                }
+                                .fixedSize()
+                            }
 
-                            TextField("{0:hh:mm:ss}", text: Binding(
+                            TextField(controller.kind.defaultOutput, text: Binding(
                                 get: { controller.output },
-                                set: {
-                                    controller.output = $0
-                                    controller.persist()
-                                })
+                                set: useTemplate)
                             )
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
 
-                            Text("Use {0:hh:mm:ss} format. Tokens: d, dd, h, hh, m, mm, s, ss.")
+                            Text("Choose a template, then edit it to add your own text. The part in braces becomes the timer value.")
                                 .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
                         }
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Output preview")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Text(controller.outputPreview)
+                            .font(.system(.body, design: .monospaced))
+                            .textSelection(.enabled)
+                        Text("Check the format with your current start value before running the timer.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
                     if controller.kind.isCountdown {
@@ -435,6 +507,11 @@ struct SingleTimerView: View {
                 }
             }
         }
+    }
+
+    private func useTemplate(_ template: String) {
+        controller.output = template
+        controller.persist()
     }
 
     // MARK: - Behavior toggles

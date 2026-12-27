@@ -43,6 +43,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         "key_minutes", "key_seconds", "key_output", "key_finish", "key_file_name", "key_auto_start", "make_sound",
         "key_show_ampm", "key_output_style", "UseMinutes", "FinishAtTime", "PopOutBounds", "DisplayName", "IconGlyph",
         TimerSettings.EndSoundKey, TimerSettings.CustomEndSoundPathKey, TimerSettings.SoundAtMinutesKey, TimerSettings.SoundAtSecondsKey,
+        TimerSettings.LastCountUpElapsedSecondsKey, TimerSettings.LastCountdownRemainingSecondsKey,
     ];
 
     private static readonly string[] GlobalKeyNames =
@@ -80,7 +81,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _popOuts = popOuts;
         _timers = timers;
 
-        FontOptions = [DefaultFontLabel, .. FontFamilies.GetSystemFontFamilies()];
+        FontOptions = (string[])[DefaultFontLabel, .. FontFamilies.GetSystemFontFamilies()];
         foreach (var kind in TimerKindExtensions.All)
         {
             TimerAppearances.Add(new TimerAppearanceItem(_timers.Engine(kind).Settings, OnTimerAppearanceChanged));
