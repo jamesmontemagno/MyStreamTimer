@@ -505,7 +505,7 @@ public sealed partial class TimerViewModel : ObservableObject
     [RelayCommand]
     private void CopyStartUrl()
     {
-        var url = UrlCommandParser.Build(Kind, CommandAction.Start, IsTime ? null : Minutes);
+        var url = UrlCommandParser.Build(Kind, CommandAction.Start, IsTime ? null : _engine.Settings.Minutes);
         _clipboard.SetText(url);
         Copied?.Invoke(this, "Start URL copied");
     }
