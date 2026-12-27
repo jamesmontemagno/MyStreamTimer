@@ -19,7 +19,7 @@
     "pack": "npm run build && streamdeck pack com.refractored.mystreamtimer.sdPlugin --output dist --force --no-update-check --no-file-list && prettier --write com.refractored.mystreamtimer.sdPlugin/manifest.json"
   },
   "dependencies": {
-    "@elgato/streamdeck": "2.1.2"
+    "@elgato/streamdeck": "3.0.9"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
