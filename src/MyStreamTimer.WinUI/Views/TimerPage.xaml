@@ -237,6 +237,14 @@
                                 Style="{StaticResource TimerPrimaryActionButtonStyle}"
                                 ToolTipService.ToolTip="Start or stop the timer (Space)" />
                             <Button
+                                x:Name="ContinueCountUpButton"
+                                AutomationProperties.AutomationId="ContinueCountUpButton"
+                                AutomationProperties.Name="{x:Bind ViewModel.ContinueCountUpLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.ContinueCountUpCommand, Mode=OneWay}"
+                                Content="{x:Bind ViewModel.ContinueCountUpLabel, Mode=OneWay}"
+                                Style="{StaticResource TimerActionButtonStyle}"
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.HasSavedCountUp), Mode=OneWay}" />
+                            <Button
                                 x:Name="PauseResumeButton"
                                 AutomationProperties.AutomationId="PauseResumeButton"
                                 AutomationProperties.Name="{x:Bind ViewModel.PauseResumeLabel, Mode=OneWay}"
@@ -245,22 +253,75 @@
                                 Style="{StaticResource TimerActionButtonStyle}"
                                 ToolTipService.ToolTip="Pause or resume the timer (P)"
                                 Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.SupportsPauseResume), Mode=OneWay}" />
-                            <Button
+                            <SplitButton
                                 x:Name="SubtractMinuteButton"
+                                MinWidth="96"
+                                MinHeight="36"
                                 AutomationProperties.AutomationId="SubtractMinuteButton"
-                                AutomationProperties.Name="Subtract one minute"
-                                Command="{x:Bind ViewModel.SubtractMinuteCommand, Mode=OneWay}"
                                 Content="−1 min"
-                                Style="{StaticResource TimerActionButtonStyle}"
-                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}" />
-                            <Button
+                                IsEnabled="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
+                                Click="OnSubtractOneMinuteClick"
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}">
+                                <SplitButton.Flyout>
+                                    <Flyout Placement="Bottom">
+                                        <StackPanel MinWidth="220" Spacing="8">
+                                            <TextBlock FontWeight="SemiBold" Text="Subtract minutes" />
+                                            <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                                                <Button Content="−5" Tag="-5" Click="OnQuickAdjustmentClick" />
+                                                <Button Content="−15" Tag="-15" Click="OnQuickAdjustmentClick" />
+                                                <Button Content="−60" Tag="-60" Click="OnQuickAdjustmentClick" />
+                                            </controls:WrapPanel>
+                                            <NumberBox
+                                                x:Name="SubtractCustomMinutesBox"
+                                                Header="Custom minutes"
+                                                LargeChange="15"
+                                                Maximum="100000"
+                                                Minimum="1"
+                                                SmallChange="1"
+                                                Value="5" />
+                                            <Button Content="Subtract minutes" Click="OnSubtractCustomMinutesClick" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </SplitButton.Flyout>
+                            </SplitButton>
+                            <SplitButton
                                 x:Name="AddMinuteButton"
+                                MinWidth="96"
+                                MinHeight="36"
                                 AutomationProperties.AutomationId="AddMinuteButton"
-                                AutomationProperties.Name="Add one minute"
-                                Command="{x:Bind ViewModel.AddMinuteCommand, Mode=OneWay}"
                                 Content="+1 min"
-                                Style="{StaticResource TimerActionButtonStyle}"
-                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}" />
+                                IsEnabled="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
+                                Click="OnAddOneMinuteClick"
+                                Visibility="{x:Bind helpers:Bind.ToVisibility(ViewModel.IsNotTime), Mode=OneWay}">
+                                <SplitButton.Flyout>
+                                    <Flyout Placement="Bottom">
+                                        <StackPanel MinWidth="220" Spacing="8">
+                                            <TextBlock FontWeight="SemiBold" Text="Add minutes" />
+                                            <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                                                <Button Content="+5" Tag="5" Click="OnQuickAdjustmentClick" />
+                                                <Button Content="+15" Tag="15" Click="OnQuickAdjustmentClick" />
+                                                <Button Content="+60" Tag="60" Click="OnQuickAdjustmentClick" />
+                                            </controls:WrapPanel>
+                                            <NumberBox
+                                                x:Name="AddCustomMinutesBox"
+                                                Header="Custom minutes"
+                                                LargeChange="15"
+                                                Maximum="100000"
+                                                Minimum="1"
+                                                SmallChange="1"
+                                                Value="5" />
+                                            <Button Content="Add minutes" Click="OnAddCustomMinutesClick" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </SplitButton.Flyout>
+                            </SplitButton>
+                            <InfoBar
+                                AutomationProperties.AutomationId="AdjustmentErrorBar"
+                                IsClosable="False"
+                                IsOpen="{x:Bind ViewModel.HasAdjustmentError, Mode=OneWay}"
+                                Message="{x:Bind ViewModel.AdjustmentErrorMessage, Mode=OneWay}"
+                                Severity="Error"
+                                Title="Couldn't adjust the timer" />
                             <Button
                                 x:Name="ResetButton"
                                 AutomationProperties.AutomationId="ResetButton"

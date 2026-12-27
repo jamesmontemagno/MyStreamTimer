@@ -18,6 +18,7 @@ public sealed class TimerSettings
     const string OutputStyleKey = "key_output_style";
     const string UseMinutesKey = "UseMinutes";
     const string FinishAtTimeKey = "FinishAtTime";
+    const string LastCountUpElapsedSecondsKey = "LastCountUpElapsedSeconds";
     public const string EndSoundKey = "key_end_sound";
     public const string CustomEndSoundPathKey = "key_custom_end_sound_path";
     public const string SoundAtMinutesKey = "key_sound_minutes";
@@ -32,6 +33,7 @@ public sealed class TimerSettings
         this.store = store;
         Kind = kind;
         id = kind.Id();
+        MigrateBuiltInOutput();
     }
 
     public TimerKind Kind { get; }
@@ -48,6 +50,24 @@ public sealed class TimerSettings
     public bool ShowAmPm { get => store.GetBool(Key(ShowAmPmKey), false); set => store.Set(Key(ShowAmPmKey), value); }
     public int OutputStyle { get => store.GetInt(Key(OutputStyleKey), 0); set => store.Set(Key(OutputStyleKey), value); }
     public bool UseMinutes { get => store.GetBool(Key(UseMinutesKey), true); set => store.Set(Key(UseMinutesKey), value); }
+    public long LastCountUpElapsedSeconds
+    {
+        get => Math.Max(0, store.GetLong(Key(LastCountUpElapsedSecondsKey), 0));
+        set => store.Set(Key(LastCountUpElapsedSecondsKey), Math.Max(0, value));
+    }
+
+    void MigrateBuiltInOutput()
+    {
+        if (!Kind.IsCountdown() && !Kind.IsCountUp())
+            return;
+
+        var oldDefault = Kind.IsCountUp()
+            ? @"{0:hh\:mm\:ss}"
+            : @"Starting in {0:hh\:mm\:ss}";
+        var outputKey = Key(OutputKey);
+        if (store.Contains(outputKey) && store.GetString(outputKey, string.Empty) == oldDefault)
+            store.Set(outputKey, Kind.DefaultOutput());
+    }
 
     /// <summary>
     /// Time-of-day to finish at. Stored as <see cref="TimeSpan.Ticks"/> (long); <c>-1</c>/missing means

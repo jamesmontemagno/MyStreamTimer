@@ -6,6 +6,9 @@ struct SingleTimerView: View {
     @EnvironmentObject private var appModel: AppModel
     @ObservedObject var controller: TimerController
     @Environment(\.openWindow) private var openWindow
+    @State private var customAdjustmentMinutes = 5
+    @State private var showAddCustomAdjustment = false
+    @State private var showSubtractCustomAdjustment = false
 
     private var isLocked: Bool {
         controller.kind.requiresPro && !appModel.purchaseManager.isPro
@@ -117,80 +120,67 @@ struct SingleTimerView: View {
     // MARK: - Transport controls
 
     private var transportBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                Task {
-                    if controller.isRunning {
-                        await controller.stop(clearOutput: true)
-                    } else {
-                        controller.start()
-                    }
-                }
-            } label: {
-                Label(
-                    controller.isRunning ? "Stop" : "Start",
-                    systemImage: controller.isRunning ? "stop.fill" : "play.fill"
-                )
-                .frame(minWidth: 80)
-            }
-            .buttonStyle(
-                AppActionButtonStyle(
-                    prominent: true,
-                    tint: controller.isRunning ? .red : .accentColor
-                )
-            )
-
-            if controller.kind != .time {
-                Button {
-                    controller.pauseResume()
-                } label: {
-                    Label(
-                        controller.isPaused ? "Resume" : "Pause",
-                        systemImage: controller.isPaused ? "play.fill" : "pause.fill"
-                    )
-                }
-                .buttonStyle(AppActionButtonStyle())
-                .disabled(!controller.canPauseResume)
-
-                Spacer()
-
-                HStack(spacing: 8) {
-                    Button {
-                        controller.adjustBy(minutes: -1)
-                    } label: {
-                        Image(systemName: "minus")
-                            .frame(width: 18, height: 18)
-                    }
-                    .buttonStyle(AppActionButtonStyle())
-                    .frame(width: 44)
-                    .disabled(!controller.isRunning)
-                    .help("Subtract 1 minute")
-
-                    Text("1 min")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-
-                    Button {
-                        controller.addMinute()
-                    } label: {
-                        Image(systemName: "plus")
-                            .frame(width: 18, height: 18)
-                    }
-                    .buttonStyle(AppActionButtonStyle())
-                    .frame(width: 44)
-                    .disabled(!controller.isRunning)
-                    .help("Add 1 minute")
-                }
-
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
                 Button {
                     Task {
-                        await controller.reset()
+                        if controller.isRunning {
+                            await controller.stop(clearOutput: true)
+                        } else {
+                            controller.start()
+                        }
                     }
                 } label: {
-                    Label("Reset", systemImage: "arrow.counterclockwise")
+                    Label(
+                        controller.isRunning ? "Stop" : "Start",
+                        systemImage: controller.isRunning ? "stop.fill" : "play.fill"
+                    )
+                    .frame(minWidth: 80)
+                }
+                .buttonStyle(
+                    AppActionButtonStyle(
+                        prominent: true,
+                        tint: controller.isRunning ? .red : .accentColor
+                    )
+                )
+
+                if controller.kind != .time {
+                    Button {
+                        controller.pauseResume()
+                    } label: {
+                        Label(
+                            controller.isPaused ? "Resume" : "Pause",
+                            systemImage: controller.isPaused ? "play.fill" : "pause.fill"
+                        )
+                    }
+                    .buttonStyle(AppActionButtonStyle())
+                    .disabled(!controller.canPauseResume)
+
+                    Spacer()
+
+                    adjustmentMenu(isAdding: false)
+                    adjustmentMenu(isAdding: true)
+
+                    Button {
+                        Task {
+                            await controller.reset()
+                        }
+                    } label: {
+                        Label("Reset", systemImage: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(AppActionButtonStyle())
+                    .disabled(!controller.isRunning)
+                }
+            }
+
+            if controller.kind.isCountUp, !controller.isRunning, controller.savedCountUpElapsedSeconds > 0 {
+                Button {
+                    controller.continueCountUp()
+                } label: {
+                    Label(controller.continueCountUpTitle, systemImage: "arrow.uturn.forward")
                 }
                 .buttonStyle(AppActionButtonStyle())
-                .disabled(!controller.isRunning)
+                .help("Continue from the last saved count-up time.")
             }
         }
         .padding(14)
@@ -202,6 +192,52 @@ struct SingleTimerView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(.quaternary, lineWidth: 1)
         )
+    }
+
+    private func adjustmentMenu(isAdding: Bool) -> some View {
+        Menu {
+            ForEach([1, 5, 15, 60], id: \.self) { minutes in
+                Button("\(isAdding ? "+" : "−")\(minutes) min") {
+                    controller.adjustBy(minutes: (isAdding ? 1 : -1) * Double(minutes))
+                }
+            }
+            Button("Custom amount…") {
+                if isAdding {
+                    showAddCustomAdjustment = true
+                } else {
+                    showSubtractCustomAdjustment = true
+                }
+            }
+        } label: {
+            Label("1 min", systemImage: isAdding ? "plus" : "minus")
+        }
+        .buttonStyle(AppActionButtonStyle())
+        .disabled(!controller.isRunning)
+        .help(isAdding ? "Add minutes" : "Subtract minutes")
+        .popover(
+            isPresented: isAdding ? $showAddCustomAdjustment : $showSubtractCustomAdjustment,
+            arrowEdge: .bottom
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(isAdding ? "Add custom time" : "Subtract custom time")
+                    .font(.headline)
+                TextField("Minutes", value: $customAdjustmentMinutes, format: .number)
+                    .frame(width: 100)
+                    .onChange(of: customAdjustmentMinutes) { _, value in
+                        customAdjustmentMinutes = min(100_000, max(1, value))
+                    }
+                Button(isAdding ? "Add minutes" : "Subtract minutes") {
+                    controller.adjustBy(
+                        minutes: (isAdding ? 1 : -1) * Double(customAdjustmentMinutes)
+                    )
+                    showAddCustomAdjustment = false
+                    showSubtractCustomAdjustment = false
+                }
+                .buttonStyle(AppActionButtonStyle(prominent: true))
+            }
+            .padding(16)
+            .frame(width: 240)
+        }
     }
 
     // MARK: - Pro locked

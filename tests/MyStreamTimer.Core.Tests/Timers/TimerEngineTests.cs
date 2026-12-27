@@ -465,6 +465,32 @@ public class TimerEngineTests
     }
 
     [Fact]
+    public async Task CountUp_saves_elapsed_time_and_continues_after_stop_and_dispose()
+    {
+        var store = new InMemorySettingsStore();
+        var global = new GlobalSettings(store, @"C:\out") { IsGold = true };
+        var settings = new TimerSettings(store, TimerKind.Countup) { Minutes = 23 * 60 + 12 };
+        var clock = new FakeClock();
+        var files = new FakeFiles();
+        var engine = new TimerEngine(settings, global, new ProEntitlement(global), files, new FakePlatform(), clock);
+
+        engine.StartStop();
+        await WaitFor(() => files.Last == "23:12:00");
+        clock.Advance(TimeSpan.FromMinutes(48));
+        await WaitFor(() => files.Last == "24:00:00");
+        engine.StartStop();
+        Assert.Equal(24 * 60 * 60, settings.LastCountUpElapsedSeconds);
+
+        Assert.True(engine.ContinueCountUp().Applied);
+        await WaitFor(() => files.Last == "24:00:00");
+        engine.AddMinutes(5);
+        await WaitFor(() => files.Last == "24:05:00");
+        clock.Advance(TimeSpan.FromSeconds(7));
+        await engine.DisposeAsync();
+        Assert.Equal(24 * 60 * 60 + 5 * 60 + 7, settings.LastCountUpElapsedSeconds);
+    }
+
+    [Fact]
     public async Task Url_Start_while_running_restarts_with_new_duration()
     {
         var (e, clock, files, _, _) = Create(TimerKind.Countdown, s => { s.Minutes = 10; });

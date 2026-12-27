@@ -80,7 +80,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _popOuts = popOuts;
         _timers = timers;
 
-        FontOptions = [DefaultFontLabel, .. FontFamilies.GetSystemFontFamilies()];
+        FontOptions = (string[])[DefaultFontLabel, .. FontFamilies.GetSystemFontFamilies()];
         foreach (var kind in TimerKindExtensions.All)
         {
             TimerAppearances.Add(new TimerAppearanceItem(_timers.Engine(kind).Settings, OnTimerAppearanceChanged));

@@ -39,12 +39,12 @@ public class LegacySettingsTests
 
         var cd = new TimerSettings(store, TimerKind.Countdown);
         Assert.Equal(5, cd.Minutes);
-        Assert.Equal(@"Starting in {0:hh\:mm\:ss}", cd.Output);
+        Assert.Equal("Starting in {0:total-hours}", cd.Output);
         Assert.Equal("Let's do this!", cd.Finish);
         Assert.Equal("countdown.txt", cd.FileName);
 
         var up = new TimerSettings(store, TimerKind.Countup);
-        Assert.Equal(@"{0:hh\:mm\:ss}", up.Output);
+        Assert.Equal("{0:total-hours}", up.Output);
         Assert.Equal("countup.txt", up.FileName);
         Assert.Equal(0, up.Minutes);
 
@@ -76,6 +76,33 @@ public class LegacySettingsTests
             Assert.False(s.MakeSound);
             Assert.Equal(0, s.OutputStyle);
         }
+    }
+
+    [Fact]
+    public void Migrates_only_exact_legacy_builtin_output_templates()
+    {
+        var store = new InMemorySettingsStore();
+        store.Set("key_output_countup", @"{0:hh\:mm\:ss}");
+        store.Set("key_output_countdown", @"Starting in {0:hh\:mm\:ss}");
+        store.Set("key_output_countup2", @"Elapsed {0:hh\:mm\:ss}");
+
+        Assert.Equal("{0:total-hours}", new TimerSettings(store, TimerKind.Countup).Output);
+        Assert.Equal("Starting in {0:total-hours}", new TimerSettings(store, TimerKind.Countdown).Output);
+        Assert.Equal(@"Elapsed {0:hh\:mm\:ss}", new TimerSettings(store, TimerKind.Countup2).Output);
+    }
+
+    [Fact]
+    public void Persists_nonnegative_countup_elapsed_seconds()
+    {
+        var store = new InMemorySettingsStore();
+        var settings = new TimerSettings(store, TimerKind.Countup);
+
+        settings.LastCountUpElapsedSeconds = 83_520;
+        Assert.Equal(83_520, store.GetLong("LastCountUpElapsedSeconds_countup", 0));
+        Assert.Equal(83_520, settings.LastCountUpElapsedSeconds);
+
+        settings.LastCountUpElapsedSeconds = -1;
+        Assert.Equal(0, settings.LastCountUpElapsedSeconds);
     }
 
     [Fact]

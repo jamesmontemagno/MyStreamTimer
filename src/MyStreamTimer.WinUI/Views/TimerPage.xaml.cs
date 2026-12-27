@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -152,6 +153,27 @@ public sealed partial class TimerPage : Page
 
     private void OnUseCountdownTemplate(object sender, RoutedEventArgs e) =>
         ViewModel.Output = ViewModel.DefaultOutputTemplate;
+
+    private void OnSubtractOneMinuteClick(SplitButton sender, SplitButtonClickEventArgs args) =>
+        ViewModel.AdjustMinutes(-1);
+
+    private void OnAddOneMinuteClick(SplitButton sender, SplitButtonClickEventArgs args) =>
+        ViewModel.AdjustMinutes(1);
+
+    private void OnQuickAdjustmentClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string value }
+            && double.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes))
+        {
+            ViewModel.AdjustMinutes(minutes);
+        }
+    }
+
+    private void OnSubtractCustomMinutesClick(object sender, RoutedEventArgs e) =>
+        ViewModel.AdjustMinutes(-SubtractCustomMinutesBox.Value);
+
+    private void OnAddCustomMinutesClick(object sender, RoutedEventArgs e) =>
+        ViewModel.AdjustMinutes(AddCustomMinutesBox.Value);
 
     // ---------------- Time mode (Duration | Clock time) ----------------
 

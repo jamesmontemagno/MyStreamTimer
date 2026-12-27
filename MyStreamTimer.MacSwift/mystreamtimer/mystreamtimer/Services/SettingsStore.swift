@@ -90,6 +90,22 @@ final class LegacySettingsStore: ObservableObject {
         }
     }
 
+    static let reviewRequestLaunch = 5
+    private static let legacyReviewRequestLaunch = 10
+
+    var hasRequestedReview: Bool {
+        get { defaults.bool(forKey: "HasRequestedReview") }
+        set { defaults.set(newValue, forKey: "HasRequestedReview") }
+    }
+
+    /// True once, on the first launch at or after `reviewRequestLaunch`. Users past launch 10 were
+    /// already asked by earlier versions, so they are marked as asked without another prompt.
+    func claimReviewRequest() -> Bool {
+        guard !hasRequestedReview, timesUsed >= Self.reviewRequestLaunch else { return false }
+        hasRequestedReview = true
+        return timesUsed <= Self.legacyReviewRequestLaunch
+    }
+
     var hasSeenWelcomeBack: Bool {
         get {
             defaults.object(forKey: "HasSeenWelcomeBackV2") as? Bool ?? false
@@ -197,14 +213,21 @@ final class LegacySettingsStore: ObservableObject {
     func loadConfiguration(for kind: TimerKind) -> TimerConfiguration {
         let keyPrefix = kind.rawValue
         let defaultFinishAt = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date()
+        let outputKey = "key_output_\(keyPrefix)"
+        let storedOutput = string(forKey: outputKey, default: kind.defaultOutput)
+            .replacingOccurrences(of: #"\:"#, with: ":")
+        let oldDefaultOutput = kind.isCountUp ? "{0:hh:mm:ss}" : "Starting in {0:hh:mm:ss}"
+        let output = kind != .time && storedOutput == oldDefaultOutput ? kind.defaultOutput : storedOutput
+        if output != storedOutput {
+            defaults.set(output, forKey: outputKey)
+        }
 
         return TimerConfiguration(
             minutes: int(forKey: "key_minutes_\(keyPrefix)", default: kind.defaultMinutes),
             seconds: int(forKey: "key_seconds_\(keyPrefix)", default: kind.defaultSeconds),
             useMinutes: bool(forKey: "UseMinutes_\(keyPrefix)", default: true),
             finishAt: dateFromTicks(forKey: "FinishAtTime_\(keyPrefix)") ?? defaultFinishAt,
-            output: string(forKey: "key_output_\(keyPrefix)", default: kind.defaultOutput)
-                .replacingOccurrences(of: #"\:"#, with: ":"),
+            output: output,
             finishText: string(forKey: "key_finish_\(keyPrefix)", default: kind.defaultFinishText),
             fileName: string(forKey: "key_file_name_\(keyPrefix)", default: kind.defaultFileName),
             autoStart: bool(forKey: "key_auto_start_\(keyPrefix)", default: false),
@@ -220,6 +243,15 @@ final class LegacySettingsStore: ObservableObject {
             iconGlyph: string(forKey: "IconGlyph_\(keyPrefix)", default: ""),
             showInMenuBar: bool(forKey: "ShowInMenuBar_\(keyPrefix)", default: false)
         )
+    }
+
+    func lastCountUpElapsedSeconds(for kind: TimerKind) -> Int64 {
+        max(0, Int64(defaults.integer(forKey: "LastCountUpElapsedSeconds_\(kind.rawValue)")))
+    }
+
+    func saveCountUpElapsedSeconds(_ seconds: Int64, for kind: TimerKind) {
+        guard kind.isCountUp else { return }
+        defaults.set(max(0, seconds), forKey: "LastCountUpElapsedSeconds_\(kind.rawValue)")
     }
 
     func saveConfiguration(_ config: TimerConfiguration, for kind: TimerKind) {

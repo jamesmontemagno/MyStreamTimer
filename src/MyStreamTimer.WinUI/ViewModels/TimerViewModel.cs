@@ -123,6 +123,10 @@ public sealed partial class TimerViewModel : ObservableObject
     public partial string? ErrorMessage { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAdjustmentError))]
+    public partial string? AdjustmentErrorMessage { get; set; }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ResetCommand))]
     [NotifyCanExecuteChangedFor(nameof(AddMinuteCommand))]
     [NotifyCanExecuteChangedFor(nameof(SubtractMinuteCommand))]
@@ -161,7 +165,19 @@ public sealed partial class TimerViewModel : ObservableObject
     public partial IReadOnlyList<string> OutputStyleOptions { get; set; }
 
     public bool HasError => ErrorMessage is not null;
+    public bool HasAdjustmentError => AdjustmentErrorMessage is not null;
     public bool HasValidationError => OutputValidationMessage is not null;
+    public bool HasSavedCountUp => IsCountUp && IsIdle && _engine.Settings.LastCountUpElapsedSeconds > 0;
+    public string ContinueCountUpLabel => $"Continue from {OutputFormatter.FormatElapsed(SavedCountUpElapsed, OutputFormatter.TotalHoursStyleIndex, string.Empty)}";
+    private TimeSpan SavedCountUpElapsed
+    {
+        get
+        {
+            var maxSeconds = TimeSpan.MaxValue.Ticks / TimeSpan.TicksPerSecond;
+            var seconds = Math.Clamp(_engine.Settings.LastCountUpElapsedSeconds, 0, maxSeconds);
+            return TimeSpan.FromTicks(seconds * TimeSpan.TicksPerSecond);
+        }
+    }
 
     /// <summary>True when the custom template text box applies (non-clock timer rendering with the Custom style).</summary>
     public bool IsCustomFormat => !IsTime && _engine.EffectiveOutputStyle == 0;
@@ -480,6 +496,13 @@ public sealed partial class TimerViewModel : ObservableObject
     [RelayCommand]
     private void StartStop() => _engine.StartStop();
 
+    [RelayCommand]
+    private void ContinueCountUp()
+    {
+        var result = _engine.ContinueCountUp();
+        AdjustmentErrorMessage = result.Status == CommandStatus.Rejected ? result.Message : null;
+    }
+
     /// <summary>Forces the timer to Idle (Running or Paused); used by the dashboard's Stop all.</summary>
     public void Stop() => _engine.Stop();
 
@@ -494,6 +517,12 @@ public sealed partial class TimerViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private void SubtractMinute() => _engine.AddMinutes(-1);
+
+    public void AdjustMinutes(double minutes)
+    {
+        var result = _engine.AddMinutes(minutes);
+        AdjustmentErrorMessage = result.Status == CommandStatus.Rejected ? result.Message : null;
+    }
 
     [RelayCommand]
     private void CopyFilePath()
@@ -663,6 +692,8 @@ public sealed partial class TimerViewModel : ObservableObject
         StartStopLabel = IsRunning ? "Stop" : "Start";
         PauseResumeLabel = IsPaused ? "Resume" : "Pause";
         StatusText = IsRunning ? "Running" : IsPaused ? "Paused" : IsFinished ? "Finished" : "Idle";
+        OnPropertyChanged(nameof(HasSavedCountUp));
+        OnPropertyChanged(nameof(ContinueCountUpLabel));
     }
 
     private void ApplyText(string text)

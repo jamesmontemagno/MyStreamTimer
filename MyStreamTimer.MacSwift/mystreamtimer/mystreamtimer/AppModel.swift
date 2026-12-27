@@ -127,7 +127,7 @@ final class AppModel: ObservableObject {
 
         settingsStore.timesUsed += 1
 
-        if settingsStore.timesUsed == 10 {
+        if settingsStore.claimReviewRequest() {
             SKStoreReviewController.requestReview()
         }
 

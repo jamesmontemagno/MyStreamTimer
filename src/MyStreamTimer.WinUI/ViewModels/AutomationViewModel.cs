@@ -78,7 +78,7 @@ public sealed partial class AutomationViewModel : ObservableObject
         _clipboard = clipboard;
 
         Timers = TimerKindExtensions.All.Select(k => new TimerOption(k, _timers.Engine(k).Settings.EffectiveTitle)).ToList();
-        Examples =
+        Examples = (ExampleCommand[])
         [
             new("Start a 15-minute countdown", "Starts Countdown 1 at 15 minutes.", UrlCommandParser.Build(TimerKind.Countdown, CommandAction.Start, 15), CopyTextCommand),
             new("Start a 90-second countdown", "Starts Countdown 1 at 1 minute 30 seconds.", UrlCommandParser.Build(TimerKind.Countdown, CommandAction.Start, 90, valueIsSeconds: true), CopyTextCommand),

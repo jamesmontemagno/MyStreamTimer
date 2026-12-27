@@ -47,6 +47,17 @@ final class CommandBoundaryTests: XCTestCase {
                 (try? String(contentsOf: file)) == "24:00:00"
             }
             await controller.stop(clearOutput: true)
+            XCTAssertEqual(controller.savedCountUpElapsedSeconds, 24 * 60 * 60)
+
+            controller.continueCountUp()
+            try await self.waitForCondition("Continue resumes from the saved 24-hour value") {
+                (try? String(contentsOf: file)) == "24:00:00"
+            }
+            clock.advance(seconds: 5 * 60)
+            try await self.waitForCondition("Continued count-up advances from its saved value") {
+                (try? String(contentsOf: file)) == "24:05:00"
+            }
+            await controller.stop(clearOutput: true)
 
             controller.outputStyle = TimerEngine.totalHoursStyle
             controller.durationHours = 25
@@ -74,6 +85,21 @@ final class CommandBoundaryTests: XCTestCase {
 
             controller.durationHours = 1
             XCTAssertEqual(controller.outputPreview, "0:01:01:02")
+        }
+    }
+
+    func testCountUpCanSubtractTimeEarnedAfterStarting() async throws {
+        let clock = CountdownTestClock()
+        try await withControllerAndDirectory(.countup, now: { clock.now() }, isPro: false) { controller, directory in
+            let file = directory.appendingPathComponent(controller.fileName)
+            controller.start(overrideMinutes: 0)
+            clock.advance(seconds: 20 * 60)
+            controller.adjustBy(minutes: -15)
+            try await self.waitForCondition("Subtract reduces elapsed time earned since starting") {
+                (try? String(contentsOf: file)) == "00:05:00"
+            }
+            await controller.stop(clearOutput: true)
+            XCTAssertEqual(controller.savedCountUpElapsedSeconds, 5 * 60)
         }
     }
 

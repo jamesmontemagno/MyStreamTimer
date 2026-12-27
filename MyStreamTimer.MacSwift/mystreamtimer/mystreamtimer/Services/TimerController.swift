@@ -29,6 +29,7 @@ final class TimerController: ObservableObject, Identifiable {
     @Published private(set) var isRunning = false
     @Published private(set) var isPaused = false
     @Published private(set) var lastError: String?
+    @Published private(set) var savedCountUpElapsedSeconds: Int64 = 0
 
     private let settingsStore: LegacySettingsStore
     private let fileAccess: BookmarkFileAccess
@@ -71,6 +72,14 @@ final class TimerController: ObservableObject, Identifiable {
 
     var pauseResumeTitle: String {
         isPaused ? "Resume" : "Pause"
+    }
+
+    var continueCountUpTitle: String {
+        "Continue from " + TimerEngine.formatElapsed(
+            TimeInterval(savedCountUpElapsedSeconds),
+            style: TimerEngine.totalHoursStyle,
+            template: ""
+        )
     }
 
     var isPreviewingEndSound: Bool {
@@ -148,6 +157,7 @@ final class TimerController: ObservableObject, Identifiable {
         self.writeTimerOutput = writeTimerOutput
         self.now = now
         self.canUseProFeatures = canUseProFeatures
+        self.savedCountUpElapsedSeconds = settingsStore.lastCountUpElapsedSeconds(for: kind)
 
         let configuration = settingsStore.loadConfiguration(for: kind)
         self.minutes = configuration.minutes
@@ -294,7 +304,7 @@ final class TimerController: ObservableObject, Identifiable {
         }
     }
 
-    func start(overrideMinutes: Double? = nil) {
+    func start(overrideMinutes: Double? = nil, initialCountUpElapsed: TimeInterval? = nil) {
         guard !isShutDown else { return }
 
         guard !kind.requiresPro || canUseProFeatures() else {
@@ -313,7 +323,9 @@ final class TimerController: ObservableObject, Identifiable {
         }
 
         let now = self.now()
-        let duration = kind == .time ? 0 : overrideMinutes.map { $0 * 60 } ?? configuredDuration(at: now)
+        let duration = kind == .time
+            ? 0
+            : initialCountUpElapsed ?? overrideMinutes.map { $0 * 60 } ?? configuredDuration(at: now)
 
         guard TimerInterval.isSupported(duration) else {
             lastError = "The timer duration is outside the supported range."
@@ -350,9 +362,17 @@ final class TimerController: ObservableObject, Identifiable {
         launchTimerEngine()
     }
 
+    func continueCountUp() {
+        guard kind.isCountUp, !isRunning, savedCountUpElapsedSeconds > 0 else { return }
+        start(initialCountUpElapsed: TimeInterval(savedCountUpElapsedSeconds))
+    }
+
     func stop(clearOutput: Bool) async {
         guard !isShutDown else { return }
 
+        if kind.isCountUp, isRunning {
+            saveCountUpProgress(currentCountUpElapsed())
+        }
         let invalidatedGeneration = invalidateTimerEngine()
         isRunning = false
         isPaused = false
@@ -390,6 +410,9 @@ final class TimerController: ObservableObject, Identifiable {
     }
 
     func shutdown() async {
+        if kind.isCountUp, isRunning {
+            saveCountUpProgress(currentCountUpElapsed())
+        }
         isShutDown = true
         invalidateTimerEngine()
         isRunning = false
@@ -412,6 +435,7 @@ final class TimerController: ObservableObject, Identifiable {
                 pausedRemaining = max(0, endDate.timeIntervalSince(now()))
             } else if kind.isCountUp {
                 pausedElapsed = max(0, now().timeIntervalSince(startDate) + pausedElapsed)
+                saveCountUpProgress(pausedElapsed)
             }
             isPaused = true
             invalidateTimerEngine()
@@ -461,15 +485,16 @@ final class TimerController: ObservableObject, Identifiable {
                 launchTimerEngine()
             }
         } else if kind.isCountUp {
-            let previousElapsed = currentCountUpElapsed()
-            let adjustedElapsed = max(0, pausedElapsed + adjustment)
-            let elapsed = isPaused ? adjustedElapsed : now().timeIntervalSince(startDate) + adjustedElapsed
-            guard TimerInterval.isSupported(max(0, elapsed)) else {
+            let timeSinceStart = isPaused ? 0 : now().timeIntervalSince(startDate)
+            let previousElapsed = max(0, timeSinceStart + pausedElapsed)
+            let elapsed = max(0, previousElapsed + adjustment)
+            guard TimerInterval.isSupported(elapsed) else {
                 lastError = "The adjusted timer duration is outside the supported range."
                 return
             }
-            pausedElapsed = adjustedElapsed
-            observeCountUpSoundCrossing(from: previousElapsed, to: currentCountUpElapsed())
+            pausedElapsed = elapsed - timeSinceStart
+            saveCountUpProgress(elapsed)
+            observeCountUpSoundCrossing(from: previousElapsed, to: elapsed)
             if !isPaused {
                 launchTimerEngine()
             }
@@ -541,6 +566,7 @@ final class TimerController: ObservableObject, Identifiable {
                 currentText = text
             }
             if let countUpElapsed {
+                saveCountUpProgress(countUpElapsed)
                 observeCountUpSoundCrossing(from: previousCountUpSoundElapsed, to: countUpElapsed)
             }
 
@@ -629,7 +655,15 @@ final class TimerController: ObservableObject, Identifiable {
 
     private func currentCountUpElapsed(at date: Date? = nil) -> TimeInterval {
         guard kind.isCountUp else { return 0 }
-        return max(0, (date ?? now()).timeIntervalSince(startDate) + pausedElapsed)
+        return max(0, isPaused ? pausedElapsed : (date ?? now()).timeIntervalSince(startDate) + pausedElapsed)
+    }
+
+    private func saveCountUpProgress(_ elapsed: TimeInterval) {
+        guard kind.isCountUp, elapsed.isFinite, elapsed >= 0, elapsed < Double(Int64.max) else { return }
+        let seconds = Int64(floor(elapsed))
+        guard seconds != savedCountUpElapsedSeconds else { return }
+        savedCountUpElapsedSeconds = seconds
+        settingsStore.saveCountUpElapsedSeconds(seconds, for: kind)
     }
 
     private func playActiveEndSound() {
