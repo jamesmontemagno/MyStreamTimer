@@ -331,17 +331,29 @@ struct SingleTimerView: View {
     }
 
     private var durationFields: some View {
-        HStack(spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 192), spacing: 16)], alignment: .leading, spacing: 12) {
+            NumericTimeField(
+                title: "Hours",
+                value: Binding(
+                    get: { controller.durationHours },
+                    set: {
+                        controller.durationHours = $0
+                        controller.persist()
+                    }
+                ),
+                range: 0...TimerController.maximumDurationHours
+            )
+
             NumericTimeField(
                 title: "Minutes",
                 value: Binding(
-                        get: { controller.minutes },
+                        get: { controller.durationMinuteComponent },
                         set: {
-                            controller.minutes = $0
+                            controller.durationMinuteComponent = $0
                             controller.persist()
                         }
                     ),
-                range: 0...100_000
+                range: 0...59
             )
 
             NumericTimeField(
@@ -355,8 +367,6 @@ struct SingleTimerView: View {
                     ),
                 range: 0...59
             )
-
-            Spacer()
         }
     }
 
@@ -370,7 +380,7 @@ struct SingleTimerView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
                         ForEach(Array(controller.kind.outputStyleOptions.enumerated()), id: \.offset) { index, title in
-                            let isProFormatLocked = index > 0 && !appModel.purchaseManager.isPro
+                            let isProFormatLocked = TimerEngine.isProElapsedStyle(index) && !appModel.purchaseManager.isPro
                             OptionTile(
                                 title: title,
                                 isSelected: controller.effectiveOutputStyle == index,
@@ -391,25 +401,51 @@ struct SingleTimerView: View {
                     }
 
                     if controller.effectiveOutputStyle == 0 {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Template")
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Template")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Menu("Use a template") {
+                                    Button("Total hours (25:01:02)") {
+                                        useTemplate(TimerEngine.totalHoursTemplate)
+                                    }
+                                    Button("Days + time (1:01:01:02)") {
+                                        useTemplate("{0:d:hh:mm:ss}")
+                                    }
+                                    if controller.kind.isCountdown {
+                                        Button("Countdown text (Starting in 25:01:02)") {
+                                            useTemplate(controller.kind.defaultOutput)
+                                        }
+                                    }
+                                }
+                                .fixedSize()
+                            }
 
-                            TextField("{0:hh:mm:ss}", text: Binding(
+                            TextField(controller.kind.defaultOutput, text: Binding(
                                 get: { controller.output },
-                                set: {
-                                    controller.output = $0
-                                    controller.persist()
-                                })
+                                set: useTemplate)
                             )
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
 
-                            Text("Use {0:hh:mm:ss} format. Tokens: d, dd, h, hh, m, mm, s, ss.")
+                            Text("Choose a template, then edit it to add your own text. The part in braces becomes the timer value.")
                                 .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
                         }
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Output preview")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Text(controller.outputPreview)
+                            .font(.system(.body, design: .monospaced))
+                            .textSelection(.enabled)
+                        Text("Check the format with your current start value before running the timer.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
                     if controller.kind.isCountdown {
@@ -435,6 +471,11 @@ struct SingleTimerView: View {
                 }
             }
         }
+    }
+
+    private func useTemplate(_ template: String) {
+        controller.output = template
+        controller.persist()
     }
 
     // MARK: - Behavior toggles

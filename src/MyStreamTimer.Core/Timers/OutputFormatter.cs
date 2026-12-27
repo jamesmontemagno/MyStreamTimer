@@ -8,9 +8,14 @@ namespace MyStreamTimer.Core.Timers;
 /// </summary>
 public static partial class OutputFormatter
 {
-    public const string InvalidFormatMessage = @"Invalid time format. Use {0:hh\:mm\:ss}";
+    const string TotalHoursSpecifier = "total-hours";
+    public const string TotalHoursTemplate = "{0:" + TotalHoursSpecifier + "}";
+    public const int TotalHoursStyleIndex = 4;
+    public const string InvalidFormatMessage = "Invalid time format. Use " + TotalHoursTemplate;
 
-    /// <summary>Countdown / count-up styles: 0 custom, 1 auto, 2 total seconds, 3 total M:ss.</summary>
+    public static bool IsFreeElapsedStyle(int style) => style is 0 or TotalHoursStyleIndex;
+
+    /// <summary>Countdown / count-up styles: 0 custom, 1 auto, 2 total seconds, 3 total M:ss, 4 total HH:mm:ss.</summary>
     public static string FormatElapsed(TimeSpan elapsed, int style, string customTemplate)
     {
         switch (style)
@@ -21,9 +26,32 @@ public static partial class OutputFormatter
                 return Math.Floor(elapsed.TotalSeconds).ToString("N0");
             case 3:
                 return $"{Math.Floor(elapsed.TotalMinutes):N0}:{string.Format("{0:ss}", elapsed)}";
+            case TotalHoursStyleIndex:
+                return FormatTotalHours(elapsed);
             default:
-                return string.Format(NormalizeTemplate(customTemplate), elapsed);
+                return string.Format(ElapsedTemplateFormatter.Instance, NormalizeTemplate(customTemplate), elapsed);
         }
+    }
+
+    static string FormatTotalHours(TimeSpan elapsed)
+    {
+        var wholeSeconds = elapsed.Ticks / TimeSpan.TicksPerSecond;
+        var sign = wholeSeconds < 0 ? "-" : "";
+        var hours = Math.Abs(wholeSeconds / 3600);
+        return $"{sign}{hours:D2}:{Math.Abs(elapsed.Minutes):D2}:{Math.Abs(elapsed.Seconds):D2}";
+    }
+
+    sealed class ElapsedTemplateFormatter : IFormatProvider, ICustomFormatter
+    {
+        public static readonly ElapsedTemplateFormatter Instance = new();
+
+        public object? GetFormat(Type? formatType) =>
+            formatType == typeof(ICustomFormatter) ? this : null;
+
+        public string Format(string? format, object? arg, IFormatProvider? formatProvider) =>
+            arg is TimeSpan elapsed
+                ? format == TotalHoursSpecifier ? FormatTotalHours(elapsed) : elapsed.ToString(format, CultureInfo.CurrentCulture)
+                : arg?.ToString() ?? string.Empty;
     }
 
     static string FormatAuto(TimeSpan t)
@@ -62,14 +90,17 @@ public static partial class OutputFormatter
     public static bool TimeStyleIsMinuteResolution(int style) => style is 0 or 2;
 
     /// <summary>Validates a custom template the same way legacy did (format a 5 s span).</summary>
-    public static bool IsValidTemplate(string template)
+    public static bool IsValidTemplate(string? template)
     {
+        if (template is null)
+            return false;
+
         try
         {
-            _ = string.Format(NormalizeTemplate(template), TimeSpan.FromSeconds(5));
+            _ = FormatElapsed(TimeSpan.FromSeconds(5), 0, template);
             return true;
         }
-        catch
+        catch (FormatException)
         {
             return false;
         }

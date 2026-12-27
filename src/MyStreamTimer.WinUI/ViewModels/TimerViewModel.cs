@@ -17,7 +17,7 @@ namespace MyStreamTimer.WinUI.ViewModels;
 public sealed partial class TimerViewModel : ObservableObject
 {
     private const string ProStyleSuffix = " · Pro";
-    private const string CountUpFallbackPreview = "00:00:00";
+    private const int MaxDurationHours = 999;
 
     private readonly TimerEngine _engine;
     private readonly GlobalSettings _global;
@@ -166,25 +166,38 @@ public sealed partial class TimerViewModel : ObservableObject
     /// <summary>True when the custom template text box applies (non-clock timer rendering with the Custom style).</summary>
     public bool IsCustomFormat => !IsTime && _engine.EffectiveOutputStyle == 0;
 
+    public string TimeSectionHeader => IsCountUp ? "Start at" : "Time";
+    public bool ShowDurationInputs => IsCountUp || UseMinutes;
+    public string DefaultOutputTemplate => Kind.DefaultOutput();
+
     public string FilePath => Path.Combine(_global.DirectoryPath, FileName);
 
     // ---------------- settings pass-through ----------------
 
+    // Settings keep storing total minutes for automation and legacy compatibility; the UI splits them into hours + minutes.
+    public double Hours
+    {
+        get => _engine.Settings.Minutes / 60;
+        set => SetTotalMinutes(ClampToInt(value, 0, MaxDurationHours) * 60 + _engine.Settings.Minutes % 60);
+    }
+
     public double Minutes
     {
-        get => _engine.Settings.Minutes;
-        set
-        {
-            var minutes = ClampToInt(value, 0, 1000);
-            if (minutes == _engine.Settings.Minutes)
-            {
-                return;
-            }
+        get => _engine.Settings.Minutes % 60;
+        set => SetTotalMinutes(_engine.Settings.Minutes / 60 * 60 + ClampToInt(value, 0, 59));
+    }
 
-            _engine.Settings.Minutes = minutes;
-            OnPropertyChanged();
-            RefreshPreview();
+    private void SetTotalMinutes(int totalMinutes)
+    {
+        if (totalMinutes == _engine.Settings.Minutes)
+        {
+            return;
         }
+
+        _engine.Settings.Minutes = totalMinutes;
+        OnPropertyChanged(nameof(Hours));
+        OnPropertyChanged(nameof(Minutes));
+        RefreshPreview();
     }
 
     public double Seconds
@@ -217,11 +230,12 @@ public sealed partial class TimerViewModel : ObservableObject
             _engine.Settings.UseMinutes = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(UseClockTime));
+            OnPropertyChanged(nameof(ShowDurationInputs));
             RefreshPreview();
         }
     }
 
-    public bool UseClockTime => !UseMinutes;
+    public bool UseClockTime => IsCountdown && !UseMinutes;
 
     public TimeSpan FinishAtTime
     {
@@ -446,7 +460,7 @@ public sealed partial class TimerViewModel : ObservableObject
             return true;
         }
 
-        if (value != 0 && !IsTime && !_pro.IsPro)
+        if (!OutputFormatter.IsFreeElapsedStyle(value) && !IsTime && !_pro.IsPro)
         {
             ProRequired?.Invoke(this, "Additional output formats are a Pro feature — head over to the Pro page to upgrade.");
             // Re-publish the stored value on the next dispatcher tick so the two-way binding snaps back.
@@ -703,12 +717,14 @@ public sealed partial class TimerViewModel : ObservableObject
                 return;
             }
 
-            var span = IsCountUp ? TimeSpan.Zero : UseMinutes ? TimeSpan.FromMinutes(Minutes) + TimeSpan.FromSeconds(Seconds) : RemainingUntil(FinishAtTime);
+            var span = ShowDurationInputs
+                ? TimeSpan.FromMinutes(_engine.Settings.Minutes) + TimeSpan.FromSeconds(Seconds)
+                : RemainingUntil(FinishAtTime);
             PreviewText = OutputFormatter.FormatElapsed(span, style, Output);
         }
         catch (FormatException)
         {
-            PreviewText = IsCountUp ? CountUpFallbackPreview : OutputFormatter.FormatElapsed(TimeSpan.Zero, 1, string.Empty);
+            PreviewText = "Invalid format";
         }
     }
 
@@ -733,13 +749,13 @@ public sealed partial class TimerViewModel : ObservableObject
             return options;
         }
 
-        return options.Select((name, index) => index == 0 ? name : name + ProStyleSuffix).ToList();
+        return options.Select((name, index) => OutputFormatter.IsFreeElapsedStyle(index) ? name : name + ProStyleSuffix).ToList();
     }
 
     private static string? Validate(string template) =>
         OutputFormatter.IsValidTemplate(template)
             ? null
-            : @"This format can't be rendered. Use a .NET TimeSpan template such as {0:hh\:mm\:ss}.";
+            : $"This format can't be rendered. Try {OutputFormatter.TotalHoursTemplate} for total hours.";
 
     private static bool IsErrorText(string text) =>
         text == OutputFormatter.InvalidFormatMessage

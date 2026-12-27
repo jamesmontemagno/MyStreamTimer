@@ -140,10 +140,13 @@ func effectiveSystemImage(iconGlyph: String) -> String {
     var defaultSeconds: Int { 0 }
 
     var defaultOutput: String {
-        if isCountUp {
-            return "{0:hh:mm:ss}"
+        if self == .time {
+            return "Starting in {0:hh:mm:ss}"
         }
-        return "Starting in {0:hh:mm:ss}"
+        if isCountUp {
+            return TimerEngine.totalHoursTemplate
+        }
+        return "Starting in \(TimerEngine.totalHoursTemplate)"
     }
 
     var defaultFinishText: String { "Let's do this!" }
@@ -165,6 +168,7 @@ func effectiveSystemImage(iconGlyph: String) -> String {
             "Auto",
             "Total Seconds",
             "Total Minutes:Seconds",
+            "Total Hours:Minutes:Seconds",
         ]
     }
 

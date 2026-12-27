@@ -95,7 +95,9 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Effective output style honouring Pro gating (non-Pro is always Custom), like legacy.</summary>
-    public int EffectiveOutputStyle => pro.IsPro ? settings.OutputStyle : 0;
+    public int EffectiveOutputStyle => pro.IsPro || (!IsTime && OutputFormatter.IsFreeElapsedStyle(settings.OutputStyle))
+        ? settings.OutputStyle
+        : 0;
 
     public event EventHandler<string>? TextChanged;
     public event EventHandler? StateChanged;
@@ -304,7 +306,7 @@ public sealed class TimerEngine : IDisposable, IAsyncDisposable
             {
                 if (effectiveExtraTicks > 0)
                     minutes = 0;
-                else if (settings.UseMinutes)
+                else if (Kind.IsCountUp() || settings.UseMinutes)
                 {
                     minutes = settings.Minutes;
                     seconds = settings.Seconds;

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
+using MyStreamTimer.Core.Timers;
 using MyStreamTimer.WinUI.Services;
 using MyStreamTimer.WinUI.ViewModels;
 
@@ -142,6 +143,15 @@ public sealed partial class TimerPage : Page
         // Elevation (ThemeShadow) cannot be set from a VisualState setter; lift the hero card while running.
         HeroCard.Translation = vm.IsRunning ? new System.Numerics.Vector3(0, 0, 24) : System.Numerics.Vector3.Zero;
     }
+
+    private void OnUseTotalHoursTemplate(object sender, RoutedEventArgs e) =>
+        ViewModel.Output = OutputFormatter.TotalHoursTemplate;
+
+    private void OnUseDaysTemplate(object sender, RoutedEventArgs e) =>
+        ViewModel.Output = "{0:d:hh:mm:ss}";
+
+    private void OnUseCountdownTemplate(object sender, RoutedEventArgs e) =>
+        ViewModel.Output = ViewModel.DefaultOutputTemplate;
 
     // ---------------- Time mode (Duration | Clock time) ----------------
 

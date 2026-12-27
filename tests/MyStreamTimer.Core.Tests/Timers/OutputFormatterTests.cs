@@ -37,10 +37,27 @@ public class OutputFormatterTests
         Assert.Equal(expected, OutputFormatter.FormatElapsed(TimeSpan.FromSeconds(seconds), 3, ""));
 
     [Theory]
+    [InlineData(5, "00:00:05")]
+    [InlineData(86399, "23:59:59")]
+    [InlineData(86400, "24:00:00")]
+    [InlineData(90061, "25:01:01")]
+    [InlineData(360000, "100:00:00")]
+    public void Total_hours_style_and_default_templates_agree(int seconds, string expected)
+    {
+        var elapsed = TimeSpan.FromSeconds(seconds);
+        Assert.Equal(expected, OutputFormatter.FormatElapsed(elapsed, 4, ""));
+        Assert.Equal(expected, OutputFormatter.FormatElapsed(elapsed, 0, TimerKind.Countup.DefaultOutput()));
+        Assert.Equal($"Starting in {expected}", OutputFormatter.FormatElapsed(elapsed, 0, TimerKind.Countdown.DefaultOutput()));
+    }
+
+    [Theory]
     [InlineData(@"Starting in {0:hh\:mm\:ss}", 3661, "Starting in 01:01:01")]
     [InlineData(@"{0:hh\:mm\:ss}", 5, "00:00:05")]
     [InlineData("{0:hh:mm:ss}", 5, "00:00:05")] // Swift-style unescaped template is accepted
     [InlineData("Giveaway in {0:mm:ss}", 125, "Giveaway in 02:05")]
+    [InlineData("Timer: {0:total-hours} ({0:d\\:hh\\:mm\\:ss})", 90061, "Timer: 25:01:01 (1:01:01:01)")]
+    [InlineData("{0:d:hh:mm:ss}", 90062, "1:01:01:02")]
+    [InlineData("{0:hh:mm:ss}", 90061, "01:01:01")]
     [InlineData("plain text", 5, "plain text")]
     public void Custom_style(string template, int seconds, string expected) =>
         Assert.Equal(expected, OutputFormatter.FormatElapsed(TimeSpan.FromSeconds(seconds), 0, template));
@@ -48,8 +65,10 @@ public class OutputFormatterTests
     [Fact]
     public void Invalid_template_detected()
     {
+        Assert.False(OutputFormatter.IsValidTemplate(null));
         Assert.False(OutputFormatter.IsValidTemplate("{0:zz}"));
         Assert.False(OutputFormatter.IsValidTemplate("{1}"));
+        Assert.True(OutputFormatter.IsValidTemplate("Timer: {0:total-hours}"));
         Assert.True(OutputFormatter.IsValidTemplate(@"{0:hh\:mm\:ss}"));
         Assert.True(OutputFormatter.IsValidTemplate("{0:hh:mm:ss}"));
     }

@@ -518,6 +518,19 @@ public class TimerEngineTests
     }
 
     [Fact]
+    public async Task Count_up_starts_from_saved_minutes_and_seconds()
+    {
+        var (engine, clock, files, _, _) = Create(TimerKind.Countup,
+            settings => { settings.Minutes = 1439; settings.Seconds = 59; settings.UseMinutes = false; });
+        await using var timer = engine;
+
+        timer.StartStop();
+        await WaitFor(() => files.Last == "23:59:59");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await WaitFor(() => files.Last == "24:00:00");
+    }
+
+    [Fact]
     public async Task Styles_are_gated_by_pro()
     {
         var store = new InMemorySettingsStore();
@@ -531,6 +544,16 @@ public class TimerEngineTests
         await WaitFor(() => files.Last == "Starting in 00:00:30");
         e.StartStop();
 
+        settings.OutputStyle = OutputFormatter.TotalHoursStyleIndex;
+        settings.Minutes = 1500;
+        settings.Seconds = 1;
+        e.StartStop();
+        await WaitFor(() => files.Last == "25:00:01");
+        e.StartStop();
+
+        settings.OutputStyle = 2;
+        settings.Minutes = 0;
+        settings.Seconds = 30;
         global.IsGold = true;
         Assert.Equal(2, e.EffectiveOutputStyle);
         e.StartStop();

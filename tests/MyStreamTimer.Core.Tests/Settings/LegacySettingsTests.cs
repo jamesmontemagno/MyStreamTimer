@@ -52,7 +52,7 @@ public class LegacySettingsTests
     }
 
     [Fact]
-    public void Defaults_match_legacy_when_keys_missing()
+    public void Missing_keys_use_current_defaults()
     {
         var store = new InMemorySettingsStore();
         var global = new GlobalSettings(store, @"C:\default\MyStreamTimer");
@@ -66,7 +66,9 @@ public class LegacySettingsTests
             var s = new TimerSettings(store, kind);
             Assert.Equal(kind.IsCountdown() ? 5 : 0, s.Minutes);
             Assert.Equal(0, s.Seconds);
-            Assert.Equal(kind.IsCountUp() ? @"{0:hh\:mm\:ss}" : @"Starting in {0:hh\:mm\:ss}", s.Output);
+            Assert.Equal(kind.IsCountUp() ? "{0:total-hours}"
+                : kind.IsCountdown() ? "Starting in {0:total-hours}"
+                : @"Starting in {0:hh\:mm\:ss}", s.Output);
             Assert.Equal("Let's do this!", s.Finish);
             Assert.Equal($"{kind.Id()}.txt", s.FileName);
             Assert.True(s.UseMinutes);

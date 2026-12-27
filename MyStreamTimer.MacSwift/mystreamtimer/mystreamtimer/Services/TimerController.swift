@@ -78,7 +78,48 @@ final class TimerController: ObservableObject, Identifiable {
     }
 
     var effectiveOutputStyle: Int {
-        outputStyle > 0 && !canUseProFeatures() ? 0 : outputStyle
+        let requiresPro = kind == .time ? outputStyle > 0 : TimerEngine.isProElapsedStyle(outputStyle)
+        return requiresPro && !canUseProFeatures() ? 0 : outputStyle
+    }
+
+    // Preserve the legacy total-minutes setting and URL input.
+    static let maximumDurationHours = 1_666
+
+    var durationHours: Int {
+        get { minutes / 60 }
+        set { minutes = min(Self.maximumDurationHours, max(0, newValue)) * 60 + max(0, minutes % 60) }
+    }
+
+    var durationMinuteComponent: Int {
+        get { minutes % 60 }
+        set { minutes = min(Self.maximumDurationHours, max(0, durationHours)) * 60 + min(59, max(0, newValue)) }
+    }
+
+    var outputPreview: String {
+        let interval = configuredDuration(at: now())
+        guard TimerInterval.isSupported(interval) else { return "Duration out of range" }
+        return TimerEngine.formatElapsed(
+            interval,
+            style: effectiveOutputStyle,
+            template: output.isEmpty ? kind.defaultOutput : output
+        )
+    }
+
+    private func configuredDuration(at now: Date) -> TimeInterval {
+        if kind.isCountdown && !useMinutes {
+            let calendar = Calendar.current
+            let chosenTime = calendar.dateComponents([.hour, .minute], from: finishAt)
+            var target = calendar.dateComponents([.year, .month, .day], from: now)
+            target.hour = chosenTime.hour
+            target.minute = chosenTime.minute
+            target.second = 0
+            let targetToday = calendar.date(from: target) ?? now
+            let effectiveTarget = targetToday > now
+                ? targetToday
+                : calendar.date(byAdding: .day, value: 1, to: targetToday) ?? targetToday
+            return max(0, effectiveTarget.timeIntervalSince(now))
+        }
+        return TimeInterval(minutes) * 60 + TimeInterval(seconds)
     }
 
     var effectiveTitle: String {
@@ -261,8 +302,9 @@ final class TimerController: ObservableObject, Identifiable {
             return
         }
 
-        if effectiveOutputStyle == 0, kind != .time, renderCustomOutput(for: 5).isEmpty {
-            let message = "Invalid time format. Use {0:hh:mm:ss}"
+        if effectiveOutputStyle == 0, kind != .time,
+           TimerEngine.renderCustomOutput(output.isEmpty ? kind.defaultOutput : output, interval: 5).isEmpty {
+            let message = "Invalid time format. Use \(TimerEngine.totalHoursTemplate)"
             lastError = message
             if !isRunning {
                 currentText = message
@@ -271,30 +313,7 @@ final class TimerController: ObservableObject, Identifiable {
         }
 
         let now = self.now()
-        let duration: TimeInterval
-        if kind.isCountdown {
-            if let overrideMinutes {
-                duration = overrideMinutes * 60
-            } else if useMinutes {
-                duration = TimeInterval(minutes) * 60 + TimeInterval(seconds)
-            } else {
-                let chosenTime = Calendar.current.dateComponents([.hour, .minute], from: finishAt)
-                var target = Calendar.current.dateComponents([.year, .month, .day], from: now)
-                target.hour = chosenTime.hour
-                target.minute = chosenTime.minute
-                target.second = 0
-                let targetToday = Calendar.current.date(from: target) ?? now
-                let effectiveTarget = targetToday > now
-                    ? targetToday
-                    : Calendar.current.date(byAdding: .day, value: 1, to: targetToday) ?? targetToday
-                duration = max(0, effectiveTarget.timeIntervalSince(now))
-            }
-        } else if kind.isCountUp {
-            duration = overrideMinutes.map { $0 * 60 }
-                ?? TimeInterval(minutes) * 60 + TimeInterval(seconds)
-        } else {
-            duration = 0
-        }
+        let duration = kind == .time ? 0 : overrideMinutes.map { $0 * 60 } ?? configuredDuration(at: now)
 
         guard TimerInterval.isSupported(duration) else {
             lastError = "The timer duration is outside the supported range."
@@ -637,57 +656,5 @@ final class TimerController: ObservableObject, Identifiable {
             ProcessInfo.processInfo.endActivity(activityToken)
             self.activityToken = nil
         }
-    }
-
-    private func renderCustomOutput(for interval: TimeInterval) -> String {
-        let pattern = output.isEmpty ? kind.defaultOutput : output
-        guard let regex = try? NSRegularExpression(pattern: #"\{0:([^}]*)\}"#) else {
-            return pattern
-        }
-
-        let range = NSRange(pattern.startIndex..<pattern.endIndex, in: pattern)
-        let matches = regex.matches(in: pattern, range: range)
-        guard !matches.isEmpty else { return pattern }
-
-        var rendered = pattern
-        for match in matches.reversed() {
-            guard
-                let tokenRange = Range(match.range(at: 1), in: rendered),
-                let fullRange = Range(match.range(at: 0), in: rendered)
-            else {
-                continue
-            }
-            rendered.replaceSubrange(
-                fullRange,
-                with: formattedToken(String(rendered[tokenRange]), interval: interval)
-            )
-        }
-        return rendered
-    }
-
-    private func formattedToken(_ token: String, interval: TimeInterval) -> String {
-        let totalSeconds = max(0, Int(floor(interval)))
-        let days = totalSeconds / 86_400
-        let hours = (totalSeconds % 86_400) / 3_600
-        let mins = (totalSeconds % 3_600) / 60
-        let secs = totalSeconds % 60
-        var value = token.replacingOccurrences(of: #"\\:"# , with: ":")
-
-        for (needle, replacement) in [
-            ("ddddd", String(format: "%05d", days)),
-            ("dddd", String(format: "%04d", days)),
-            ("ddd", String(format: "%03d", days)),
-            ("dd", String(format: "%02d", days)),
-            ("d", "\(days)"),
-            ("hh", String(format: "%02d", hours)),
-            ("h", "\(hours)"),
-            ("mm", String(format: "%02d", mins)),
-            ("m", "\(mins)"),
-            ("ss", String(format: "%02d", secs)),
-            ("s", "\(secs)"),
-        ] {
-            value = value.replacingOccurrences(of: needle, with: replacement)
-        }
-        return value
     }
 }
