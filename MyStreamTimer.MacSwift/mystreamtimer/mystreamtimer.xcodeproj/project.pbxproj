@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		B3E7811E2F91F7CA00EFB447 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = B3E7811D2F91F7CA00EFB447 /* AppIcon.icon */; };
 		B3E782032F91F7CA00EFB447 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B3E782012F91F7CA00EFB447 /* XCTest.framework */; };
+		B3E79A012F91F7CA00EFB447 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = B3E79A022F91F7CA00EFB447 /* Sentry */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,6 +37,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B3E79A012F91F7CA00EFB447 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -89,6 +91,7 @@
 			);
 			name = mystreamtimer;
 			packageProductDependencies = (
+				B3E79A022F91F7CA00EFB447 /* Sentry */,
 			);
 			productName = mystreamtimer;
 			productReference = B3E780F72F91EDF800EFB447 /* My Stream Timer.app */;
@@ -155,6 +158,9 @@
 			);
 			mainGroup = B3E780EE2F91EDF800EFB447;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B3E79A032F91F7CA00EFB447 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B3E780F82F91EDF800EFB447 /* Products */;
 			projectDirPath = "";
@@ -465,6 +471,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B3E79A032F91F7CA00EFB447 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.38.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B3E79A022F91F7CA00EFB447 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B3E79A032F91F7CA00EFB447 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = B3E780EF2F91EDF800EFB447 /* Project object */;
 }

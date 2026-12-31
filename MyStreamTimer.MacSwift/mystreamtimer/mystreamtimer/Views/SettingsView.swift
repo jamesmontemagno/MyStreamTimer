@@ -120,6 +120,25 @@ struct SettingsWorkspaceView: View {
                 }
             }
 
+            SectionCard(title: "Privacy", subtitle: "Help fix bugs in My Stream Timer.") {
+                LeadingToggleRow(
+                    isOn: Binding(
+                        get: { appModel.settingsStore.crashReportingEnabled },
+                        set: { appModel.settingsStore.crashReportingEnabled = $0 }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Send crash reports")
+                        Text(
+                            "When the app crashes or hits an unexpected error, send the error, its stack trace, the app version, and your macOS version and Mac model to Sentry. Reports never include personal information: no name, account, IP address, location, time zone, language, timer text, output files, or usage analytics. IP addresses and your user folder are removed from error messages. Turning this off takes effect immediately."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
             PopOutAppearanceCard(
                 settingsStore: appModel.settingsStore,
                 isPro: appModel.purchaseManager.isPro,

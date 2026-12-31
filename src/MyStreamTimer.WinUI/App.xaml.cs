@@ -34,6 +34,8 @@ public partial class App : Application
 
     public App()
     {
+        // Sentry's WinUI integration must start in the App constructor, before InitializeComponent.
+        CrashReporting.SetEnabled(new LocalSettingsStore().GetBool(GlobalSettings.CrashReportingEnabledKey, true));
         UnhandledException += OnUnhandledException;
         AppDiagnostics.Record("app-construction");
         InitializeComponent();

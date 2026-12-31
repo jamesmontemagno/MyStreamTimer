@@ -46,6 +46,10 @@
     <None Remove="Package.Store.appxmanifest" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(SENTRY_DSN_WINDOWS)' != ''">
+    <AssemblyMetadata Include="SentryDsn" Value="$(SENTRY_DSN_WINDOWS)" />
+  </ItemGroup>
+
   <ItemGroup>
     <Content Include="Assets\**\*.png;Assets\**\*.ico" />
     <None Remove="Assets\Sounds\*.wav" />
@@ -84,6 +88,7 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.3.261208" />
     <PackageReference Include="CommunityToolkit.WinUI.Extensions" Version="8.3.261208" />
     <PackageReference Include="CommunityToolkit.WinUI.Converters" Version="8.3.261208" />
+    <PackageReference Include="Sentry" Version="7.1.1" GeneratePathProperty="true" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.9.0" />
   </ItemGroup>
 

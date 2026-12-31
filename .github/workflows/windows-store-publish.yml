@@ -160,6 +160,8 @@ jobs:
       - name: Build Store upload package
         if: needs.prepare.outputs.source-run-id == ''
         shell: pwsh
+        env:
+          SENTRY_DSN_WINDOWS: ${{ secrets.SENTRY_DSN_WINDOWS }}
         run: |
           $packageDir = Join-Path (Resolve-Path ".") "artifacts/store/"
           New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
@@ -247,6 +249,27 @@ jobs:
           path: artifacts/store-symbols
           if-no-files-found: error
           retention-days: 90
+
+      - name: Upload matching Store symbols to Sentry
+        if: needs.prepare.outputs.source-run-id == ''
+        shell: pwsh
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if (-not $env:SENTRY_AUTH_TOKEN) { throw "SENTRY_AUTH_TOKEN is required to upload Store symbols." }
+          $package = dotnet msbuild $env:APP_PROJECT -getProperty:PkgSentry -p:Platform=x64 -p:MyStreamTimerStoreBuild=true
+          if ($LASTEXITCODE -ne 0 -or -not $package) { throw "Could not locate the Sentry NuGet package." }
+          $cli = Join-Path $package.Trim() 'tools/sentry-cli-Windows-x86_64.exe'
+          if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw "Could not find the bundled Sentry CLI." }
+          $symbols = foreach ($architecture in 'x64', 'arm64') {
+            foreach ($name in 'MyStreamTimer', 'MyStreamTimer.Core') {
+              $pdb = "artifacts/store-symbols/$architecture/$name.pdb"
+              if (-not (Test-Path -LiteralPath $pdb -PathType Leaf)) { throw "Missing validated Store symbol: $pdb" }
+              $pdb
+            }
+          }
+          & $cli debug-files upload --org refractored-llc --project mystreamtimer-windows --type portablepdb --wait-for 300 @symbols
+          if ($LASTEXITCODE -ne 0) { throw "Sentry failed to process the Store symbols." }
 
   publish:
     name: Submit to Microsoft Store (${{ needs.prepare.outputs.destination }})

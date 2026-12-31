@@ -122,9 +122,22 @@ ImageSharp is used only by the optional [icon generator](eng/IconGen) developer 
 
 My Stream Timer should work out of the box, but if it doesn't here are some tips and tricks.
 
+### Crash reports
+
+On Windows and macOS, the app sends a crash report to [Sentry](https://sentry.io) when it crashes or hits an unexpected error, so bugs can be found and fixed. A report contains only the error, its stack trace, the app version, the OS version, and the device architecture or Mac model. It never includes personal information: no name, account, machine name, IP address, location, time zone, language, timer text, output files, settings, or usage analytics. The app removes IP addresses and your user folder from error messages before sending, and the Sentry projects are configured not to store IP addresses or derived location. No tracing, session tracking, breadcrumbs, or screenshots are collected.
+
+Crash reports are on by default. Turn them off in **Settings > Privacy > Send crash reports**. The change applies immediately, and **Reset all settings** keeps your choice.
+
+For maintainers:
+
+- **Xcode Cloud:** Set `SENTRY_DSN` and `SENTRY_AUTH_TOKEN` in the workflow environment. The build embeds the DSN, and the post-build script uploads the completed archive's dSYM to `mystreamtimer-mac` after a successful Archive action. To upload symbols from a local archive, run [upload-mac-dsyms.sh](scripts/upload-mac-dsyms.sh) with the archive path and an authenticated [Sentry CLI](https://cli.sentry.dev).
+- **GitHub Actions:** Store builds embed `SENTRY_DSN_WINDOWS` and use `SENTRY_AUTH_TOKEN` to upload the matching x64 and ARM64 PDBs from the validated `.msixupload` to `mystreamtimer-windows`. Promoting an existing package does not rebuild or re-upload. The macOS GitHub workflow only builds and tests a Debug configuration and publishes nothing, so it embeds `SENTRY_DSN_MAC` when available but has no symbols to upload. App Store builds come from Xcode Cloud, which uploads their dSYMs.
+
+The upload token is never bundled with the app. CI uploads debug symbols, not source bundles. Builds without a configured DSN keep the app's default DSN.
+
 ### Windows: Crashes or the app will not open
 
-If the app opens, go to **About > Diagnostics > Save diagnostics report**. Choose a local ZIP file, review it, and share it privately with support. Nothing is uploaded automatically. The report contains bounded startup/failure records, exception types, HRESULTs, stacks, and app/OS/runtime versions. It excludes exception messages, timer content, output files, settings databases, and account/licensing information. Historical plain-text crash logs are not included automatically because they can contain private paths or text.
+If the app opens, go to **About > Diagnostics > Save diagnostics report**. Choose a local ZIP file, review it, and share it privately with support. This local report is never uploaded. The report contains bounded startup/failure records, exception types, HRESULTs, stacks, and app/OS/runtime versions. It excludes exception messages, timer content, output files, settings databases, and account/licensing information. Historical plain-text crash logs are not included automatically because they can contain private paths or text.
 
 **Open crash logs folder** also opens the local diagnostics directory. If the app cannot open, paste this path into Explorer:
 

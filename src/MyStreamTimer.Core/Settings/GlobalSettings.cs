@@ -95,4 +95,9 @@ public sealed class GlobalSettings
     public bool HasSeenWelcomeBackV2 { get => store.GetBool(nameof(HasSeenWelcomeBackV2), false); set => store.Set(nameof(HasSeenWelcomeBackV2), value); }
     public string LastSelectedPage { get => store.GetString(nameof(LastSelectedPage), string.Empty); set => store.Set(nameof(LastSelectedPage), value); }
     public string MainWindowBounds { get => store.GetString(nameof(MainWindowBounds), string.Empty); set => store.Set(nameof(MainWindowBounds), value); }
+
+    /// <summary>Crash reports are on by default; this is a privacy choice, so Reset all settings keeps it.</summary>
+    public const string CrashReportingEnabledKey = "CrashReportingEnabled";
+
+    public bool CrashReportingEnabled { get => store.GetBool(CrashReportingEnabledKey, true); set => store.Set(CrashReportingEnabledKey, value); }
 }

@@ -30,6 +30,13 @@ struct AboutWorkspaceView: View {
                     .buttonStyle(AppActionButtonStyle())
                 }
             }
+
+            SectionCard(
+                title: "Crash reports",
+                subtitle: "When the app crashes or hits an unexpected error, it sends the error, stack trace, app version, and macOS version to Sentry so bugs can be fixed. No personal information is collected: no IP address, location, timer content, or usage analytics. Turn this off in Settings > Privacy."
+            ) {
+                EmptyView()
+            }
         }
     }
 }
