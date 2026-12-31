@@ -34,6 +34,9 @@ public partial class App : Application
 
     public App()
     {
+        CrashReporting.Phase = CrashReporting.StartupPhase.Initialization;
+        // Sentry's WinUI integration must start in the App constructor, before InitializeComponent.
+        CrashReporting.SetEnabled(new LocalSettingsStore().GetBool(GlobalSettings.CrashReportingEnabledKey, true));
         UnhandledException += OnUnhandledException;
         AppDiagnostics.Record("app-construction");
         InitializeComponent();
@@ -83,6 +86,7 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        CrashReporting.Phase = CrashReporting.StartupPhase.SettingsLoad;
         AppDiagnostics.Record("launch-services");
         var activation = GetService<ActivationService>();
         var timers = GetService<TimerHost>();
@@ -95,6 +99,7 @@ public partial class App : Application
         activation.CommandReceived += (_, command) => timers.Dispatch(command);
         activation.Start();
 
+        CrashReporting.Phase = CrashReporting.StartupPhase.TimerAutostart;
         AppDiagnostics.Record("timer-autostart");
         timers.AutoStart();
         if (activation.TakePendingCommand() is { } pending)
@@ -102,6 +107,7 @@ public partial class App : Application
             timers.Dispatch(pending);
         }
 
+        CrashReporting.Phase = CrashReporting.StartupPhase.WindowSetup;
         AppDiagnostics.Record("window-construction");
         Window = new MainWindow();
         Window.AppWindow.Closing += OnMainWindowClosing;
@@ -119,6 +125,7 @@ public partial class App : Application
         windowService.Initialize(Window);
         Window.Activate();
         AppDiagnostics.Record("window-activated");
+        CrashReporting.Phase = CrashReporting.StartupPhase.None;
         AppDiagnostics.RecordEnvironment();
 
         settings.TimesUsed++;

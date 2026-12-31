@@ -120,6 +120,25 @@ struct SettingsWorkspaceView: View {
                 }
             }
 
+            SectionCard(title: "Privacy", subtitle: "Help fix bugs in My Stream Timer.") {
+                LeadingToggleRow(
+                    isOn: Binding(
+                        get: { appModel.settingsStore.crashReportingEnabled },
+                        set: { appModel.settingsStore.crashReportingEnabled = $0 }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Send crash reports")
+                        Text(
+                            "Reports include predefined error categories and codes, a stack trace, app and macOS versions, CPU architecture, and fixed labels like the startup phase. They do not include raw error messages, timer content, file paths you choose, or usage analytics. Sentry is configured not to store connection IP addresses or derived locations. Turning this off takes effect immediately."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
             PopOutAppearanceCard(
                 settingsStore: appModel.settingsStore,
                 isPro: appModel.purchaseManager.isPro,

@@ -417,6 +417,29 @@
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
 
+            <!--  ======================= Privacy ======================= -->
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Privacy" />
+
+            <controls:SettingsExpander
+                AutomationProperties.Name="Send crash reports"
+                Description="Help fix bugs by sending a report when the app crashes or hits an unexpected error. Turning this off takes effect immediately."
+                Header="Send crash reports"
+                HeaderIcon="{ui:FontIcon Glyph=&#xEBE8;}">
+                <ToggleSwitch
+                    AutomationProperties.AutomationId="CrashReportingToggle"
+                    AutomationProperties.Name="Send crash reports"
+                    IsOn="{x:Bind ViewModel.CrashReportingEnabled, Mode=TwoWay}" />
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard ContentAlignment="Left">
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Reports include predefined error categories and codes, a stack trace, app and Windows versions, CPU architecture, and fixed labels like the startup phase. They do not include raw error messages, timer content, file paths you choose, or usage analytics. Sentry is configured not to store connection IP addresses or derived locations."
+                            TextWrapping="Wrap" />
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+
             <!--  ======================= Data ======================= -->
             <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Data" />
 

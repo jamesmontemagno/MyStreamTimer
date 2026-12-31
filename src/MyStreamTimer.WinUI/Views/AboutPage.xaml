@@ -137,11 +137,19 @@
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="12">
                     <StackPanel Spacing="2">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Crash reports" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="When the app crashes or hits an unexpected error, it sends a predefined error category, stack trace, version information, and fixed diagnostic labels to Sentry. It does not send raw error messages, timer content, or usage analytics. Turn this off in Settings &gt; Privacy."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Spacing="2">
                         <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Local diagnostics" />
                         <TextBlock
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="Save startup steps, exception stacks and version information. Timer content is excluded and nothing is uploaded automatically. Review the report before sharing privately with support."
+                            Text="Save startup steps, exception stacks and version information. Timer content is excluded and this report is never uploaded. Review it before sharing privately with support."
                             TextWrapping="Wrap" />
                     </StackPanel>
                     <Button

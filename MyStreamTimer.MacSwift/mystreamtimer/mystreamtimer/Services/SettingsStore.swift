@@ -46,6 +46,14 @@ final class LegacySettingsStore: ObservableObject {
         }
     }
 
+    /// A privacy choice, so it is not part of any settings reset.
+    @Published var crashReportingEnabled: Bool {
+        didSet {
+            defaults.set(crashReportingEnabled, forKey: CrashReporting.enabledKey)
+            CrashReporting.setEnabled(crashReportingEnabled, defaults: defaults)
+        }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let defaultDirectoryPath = Self.defaultDirectoryURL().path
@@ -56,6 +64,7 @@ final class LegacySettingsStore: ObservableObject {
         self.popOutTextColorHex = defaults.string(forKey: "PopOutTextColorHex") ?? "#FFFFFF"
         self.popOutBackgroundColorHex = defaults.string(forKey: "PopOutBackgroundColorHex") ?? "#000000"
         self.theme = AppTheme(rawValue: defaults.string(forKey: "AppTheme") ?? "") ?? .system
+        self.crashReportingEnabled = CrashReporting.isEnabled(in: defaults)
     }
 
     static let availableFontFamilies: [String] = NSFontManager.shared.availableFontFamilies.sorted {

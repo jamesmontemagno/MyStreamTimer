@@ -75,9 +75,11 @@ final class AppModel: ObservableObject {
     }
 
     init() {
+        CrashReporting.setStartupPhase(.settingsLoad)
         let settingsStore = LegacySettingsStore()
         self.settingsStore = settingsStore
 
+        CrashReporting.setStartupPhase(.initialization)
         let fileAccess = BookmarkFileAccess(settingsStore: settingsStore)
         self.fileAccess = fileAccess
 
@@ -124,7 +126,9 @@ final class AppModel: ObservableObject {
 
         guard !hasStarted else { return }
         hasStarted = true
+        defer { CrashReporting.setStartupPhase(nil) }
 
+        CrashReporting.setStartupPhase(.settingsLoad)
         settingsStore.timesUsed += 1
 
         if settingsStore.claimReviewRequest() {
@@ -137,16 +141,19 @@ final class AppModel: ObservableObject {
             showWelcomeBack = true
         }
 
+        CrashReporting.setStartupPhase(.initialization)
         menuBarController.start()
 
         await purchaseManager.start()
         guard !isShuttingDown else { return }
+        CrashReporting.setStartupPhase(.timerAutostart)
         allControllers
             .filter(\.autoStart)
             .forEach { $0.start() }
 
         // With window restoration on, the app can relaunch without ever creating its
         // window. That is fine while a timer is in the menu bar; otherwise open it.
+        CrashReporting.setStartupPhase(.windowSetup)
         if !menuBarController.hasVisibleItems, WindowManager.contentWindows.isEmpty {
             showMainWindow()
         }

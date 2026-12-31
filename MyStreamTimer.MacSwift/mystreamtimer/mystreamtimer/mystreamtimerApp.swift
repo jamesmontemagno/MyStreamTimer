@@ -16,6 +16,9 @@ struct mystreamtimerApp: App {
     @StateObject private var appModel: AppModel
 
     init() {
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            CrashReporting.setEnabled(CrashReporting.isEnabled(in: .standard))
+        }
         let appModel = AppModel()
         _appModel = StateObject(wrappedValue: appModel)
         AppDelegate.appModel = appModel

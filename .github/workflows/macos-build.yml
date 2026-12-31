@@ -71,6 +71,11 @@ jobs:
             -project "$PROJECT" \
             -scheme "$SCHEME"
 
+      - name: Configure crash reporting DSN
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN_MAC }}
+        run: bash "$(dirname "$PROJECT")/ci_scripts/ci_pre_xcodebuild.sh"
+
       - name: Build
         run: |
           xcodebuild build \

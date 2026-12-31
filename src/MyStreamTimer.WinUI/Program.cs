@@ -25,6 +25,7 @@ public static class Program
         catch (Exception ex)
         {
             AppDiagnostics.Record("entry-point-failure", exception: ex);
+            CrashReporting.Capture(ex);
             _ = MessageBox(nint.Zero,
                 "My Stream Timer couldn't start or continue and needs to close. Try reopening the app. " +
                 "If the problem continues, collect the local diagnostics using the support guide.",

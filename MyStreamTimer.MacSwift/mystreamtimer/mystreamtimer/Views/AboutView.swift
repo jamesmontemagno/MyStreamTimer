@@ -30,6 +30,13 @@ struct AboutWorkspaceView: View {
                     .buttonStyle(AppActionButtonStyle())
                 }
             }
+
+            SectionCard(
+                title: "Crash reports",
+                subtitle: "When the app crashes, hangs, or hits an unexpected error, it sends a predefined error category, stack trace, version information, and fixed diagnostic labels to Sentry. It does not send raw error messages, timer content, or usage analytics. Turn this off in Settings > Privacy."
+            ) {
+                EmptyView()
+            }
         }
     }
 }

@@ -133,6 +133,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool StayOnTop { get; set; }
 
+    // ---------- privacy ----------
+
+    [ObservableProperty]
+    public partial bool CrashReportingEnabled { get; set; }
+
     // ---------- pop-out appearance ----------
 
     [ObservableProperty]
@@ -206,6 +211,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 _ => 0,
             };
             StayOnTop = _settings.StayOnTop;
+            CrashReportingEnabled = _settings.CrashReportingEnabled;
             IsPro = _pro.IsPro;
 
             PopOutFontSize = Math.Clamp(_settings.PopOutFontSize, 12, 200);
@@ -427,6 +433,17 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _settings.StayOnTop = value;
         _windowService.SetAlwaysOnTop(value);
+    }
+
+    partial void OnCrashReportingEnabledChanged(bool value)
+    {
+        if (_isLoading)
+        {
+            return;
+        }
+
+        _settings.CrashReportingEnabled = value;
+        CrashReporting.SetEnabled(value);
     }
 
     partial void OnPopOutFontSizeChanged(double value)
