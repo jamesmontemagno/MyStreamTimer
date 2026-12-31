@@ -130,7 +130,7 @@ struct SettingsWorkspaceView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Send crash reports")
                         Text(
-                            "When the app crashes or hits an unexpected error, send the error, its stack trace, the app version, and your macOS version and Mac model to Sentry. Reports never include personal information: no name, account, IP address, location, time zone, language, timer text, output files, or usage analytics. IP addresses and your user folder are removed from error messages. Turning this off takes effect immediately."
+                            "Reports include predefined error categories and codes, a stack trace, app and macOS versions, CPU architecture, and fixed labels like the startup phase. They do not include raw error messages, timer content, file paths you choose, or usage analytics. Sentry is configured not to store connection IP addresses or derived locations. Turning this off takes effect immediately."
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)

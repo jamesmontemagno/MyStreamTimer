@@ -50,7 +50,7 @@ final class LegacySettingsStore: ObservableObject {
     @Published var crashReportingEnabled: Bool {
         didSet {
             defaults.set(crashReportingEnabled, forKey: CrashReporting.enabledKey)
-            CrashReporting.setEnabled(crashReportingEnabled)
+            CrashReporting.setEnabled(crashReportingEnabled, defaults: defaults)
         }
     }
 

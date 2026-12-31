@@ -434,7 +434,7 @@
                         <TextBlock
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="Reports go to Sentry and contain only the error, its stack trace, the app version, and your Windows version and device architecture. They never include personal information: no name, account, machine name, IP address, location, time zone, language, timer text, output files, or usage analytics. IP addresses and your user folder are removed from error messages, and Sentry is set not to store IP addresses."
+                            Text="Reports include predefined error categories and codes, a stack trace, app and Windows versions, CPU architecture, and fixed labels like the startup phase. They do not include raw error messages, timer content, file paths you choose, or usage analytics. Sentry is configured not to store connection IP addresses or derived locations."
                             TextWrapping="Wrap" />
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>

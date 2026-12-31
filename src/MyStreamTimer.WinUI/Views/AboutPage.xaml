@@ -141,7 +141,7 @@
                         <TextBlock
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="When the app crashes or hits an unexpected error, it sends the error, stack trace, app version and Windows version to Sentry so bugs can be fixed. No personal information is collected: no IP address, location, timer content or usage analytics. Turn this off in Settings &gt; Privacy."
+                            Text="When the app crashes or hits an unexpected error, it sends a predefined error category, stack trace, version information, and fixed diagnostic labels to Sentry. It does not send raw error messages, timer content, or usage analytics. Turn this off in Settings &gt; Privacy."
                             TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Spacing="2">

@@ -124,9 +124,9 @@ My Stream Timer should work out of the box, but if it doesn't here are some tips
 
 ### Crash reports
 
-On Windows and macOS, the app sends a crash report to [Sentry](https://sentry.io) when it crashes or hits an unexpected error, so bugs can be found and fixed. A report contains only the error, its stack trace, the app version, the OS version, and the device architecture or Mac model. It never includes personal information: no name, account, machine name, IP address, location, time zone, language, timer text, output files, settings, or usage analytics. The app removes IP addresses and your user folder from error messages before sending, and the Sentry projects are configured not to store IP addresses or derived location. No tracing, session tracking, breadcrumbs, or screenshots are collected.
+On Windows and macOS, the app sends crash and unexpected-error reports to [Sentry](https://sentry.io); macOS also reports hangs. Reports contain predefined error categories and codes, stack traces with symbolication data, the app and OS versions, CPU architecture, and fixed diagnostic labels such as the startup phase. They don't include raw exception messages or their extra data, account or device identifiers, timer content, user-selected file paths, or usage analytics. There is no tracing, session tracking, breadcrumb collection, or screenshot capture. Sentry sees the IP address of the incoming connection, but the projects are configured not to store it or the location derived from it.
 
-Crash reports are on by default. Turn them off in **Settings > Privacy > Send crash reports**. The change applies immediately, and **Reset all settings** keeps your choice.
+Crash reports are on by default. Turn them off in **Settings > Privacy > Send crash reports**. The change applies immediately, and **Reset all settings** keeps your choice. On macOS, turning reports off also discards any pending reports without sending them.
 
 For maintainers:
 

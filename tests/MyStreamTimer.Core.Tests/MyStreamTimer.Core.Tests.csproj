@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Sentry" Version="7.1.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
@@ -28,6 +29,8 @@
   <ItemGroup>
     <!-- Test the Windows adapter's managed logic with test-only OS/diagnostics doubles. -->
     <Compile Include="..\..\src\MyStreamTimer.WinUI\Services\LocalSettingsStore.cs" Link="WindowsStability\LocalSettingsStore.cs" />
+    <Compile Include="..\..\src\MyStreamTimer.WinUI\Services\CrashReporting.cs" Link="WindowsStability\CrashReporting.cs" />
+    <Compile Include="..\WindowsStability\CrashReportingTests.cs" Link="WindowsStability\CrashReportingTests.cs" />
     <Compile Include="..\WindowsStability\LocalSettingsStoreTests.cs" Link="WindowsStability\LocalSettingsStoreTests.cs" />
     <Compile Include="..\..\src\MyStreamTimer.WinUI\Services\ActivationRedirection.cs" Link="WindowsStability\ActivationRedirection.cs" />
     <Compile Include="..\WindowsStability\ActivationRedirectionTests.cs" Link="WindowsStability\ActivationRedirectionTests.cs" />

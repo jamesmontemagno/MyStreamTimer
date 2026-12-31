@@ -14,7 +14,7 @@ Prefix entries with the affected platform when a change is not shared: **Windows
 - Quick and custom time adjustments replace one-minute-at-a-time changes.
 - Output settings show a live preview, example formats, and a format reference.
 - **Windows:** The custom output format field spans the full settings card.
-- Crash reports: when the app crashes or hits an unexpected error, it sends the error, stack trace, app version, and OS version to Sentry so bugs can be fixed. Reports never include personal information: no name, account, IP address, location, time zone, language, timer text, output files, or usage analytics. Turn them off any time in **Settings > Privacy > Send crash reports**; the change applies immediately and survives **Reset all settings**.
+- Crash reports use predefined error categories, codes, and diagnostic labels such as the startup phase. Reports include a stack trace and version information, but not raw error messages, timer content, or user-selected file paths. Sentry is configured not to retain IP addresses or derived locations. Turn reports off in **Settings > Privacy > Send crash reports**; that choice survives **Reset all settings**. On macOS, opting out also discards unsent reports.
 
 ### Changed
 
